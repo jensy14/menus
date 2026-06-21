@@ -3,13 +3,14 @@ import { MenuExperience } from "../../../components/menu-experience";
 import { getQrLookup, getVenueMenu } from "../../../lib/api";
 
 type PageProps = {
-  params: {
+  params: Promise<{
     code: string;
-  };
+  }>;
 };
 
 export default async function MenuCodePage({ params }: PageProps) {
-  const qr = await getQrLookup(params.code).catch(() => null);
+  const { code } = await params;
+  const qr = await getQrLookup(code).catch(() => null);
 
   if (!qr) {
     notFound();
@@ -23,11 +24,10 @@ export default async function MenuCodePage({ params }: PageProps) {
 
   return (
     <MenuExperience
-      code={params.code}
+      code={code}
       venue={qr.venue}
       table={qr.table}
       initialMenu={initialMenu}
     />
   );
 }
-

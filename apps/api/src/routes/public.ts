@@ -252,7 +252,8 @@ export async function registerPublicRoutes(app: FastifyInstance) {
           menuItemId: item.menuItemId,
           name: item.menuItem.name,
           quantity: item.quantity,
-          unitPrice: toMoney(item.unitPrice)
+          unitPrice: toMoney(item.unitPrice),
+          etaMinutes: item.menuItem.etaMinutes
         })) ?? []
       }
     };
@@ -452,4 +453,3 @@ export async function registerPublicRoutes(app: FastifyInstance) {
     };
   });
 }
-

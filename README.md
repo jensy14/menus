@@ -36,6 +36,14 @@ La fase 2 conecta el backend con PostgreSQL y Prisma 7:
 - existe una migración inicial en `apps/api/prisma/migrations/0001_init`;
 - el seed crea un restaurante demo, mesas, QR, menú y actividad base.
 
+## Fase 3
+La fase 3 conecta la web real con el API:
+- ruta QR dinámica en `/menu/[code]`;
+- sesión anónima por mesa;
+- carrito, orden, like y solicitudes al mesero;
+- panel restaurante con métricas vivas;
+- landing principal con acceso al demo.
+
 ## Comandos
 - `npm install`
 - `npm run dev:web`

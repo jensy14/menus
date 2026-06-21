@@ -1,0 +1,180 @@
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+
+type ApiEnvelope<T> = {
+  success: true;
+  data: T;
+};
+
+type MenuCategory = {
+  id: string;
+  name: string;
+  emoji: string;
+  order: number;
+};
+
+type MenuMedia = {
+  type: string;
+  src: string;
+  alt: string;
+};
+
+type MenuItem = {
+  id: string;
+  categoryId: string;
+  name: string;
+  description: string;
+  price: number;
+  etaMinutes: number;
+  likes: number;
+  ordersCount: number;
+  media: MenuMedia[];
+};
+
+type Venue = {
+  id: string;
+  name: string;
+  kind: "restaurant" | "foodpark";
+  city: string | null;
+};
+
+type Table = {
+  id: string;
+  label: string;
+  code: string;
+  area: string | null;
+};
+
+export type QrLookupResponse = {
+  code: string;
+  venue: Venue;
+  table: Table;
+};
+
+export type VenueMenuResponse = {
+  venueId: string;
+  sort: string;
+  categories: MenuCategory[];
+  items: MenuItem[];
+};
+
+export type CartItemResponse = {
+  id: string;
+  menuItemId: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  etaMinutes: number;
+};
+
+export type CartResponse = {
+  cartId: string;
+  status: string;
+  items: CartItemResponse[];
+};
+
+export type OrderResponse = {
+  orderId: string;
+  status: string;
+};
+
+export type WaiterRequestResponse = {
+  requestId: string;
+  type: "call_waiter" | "request_bill";
+  status: string;
+};
+
+export type LikeResponse = {
+  itemId: string;
+  likes: number;
+};
+
+export type SessionResponse = {
+  sessionId: string;
+  tableId: string;
+  code: string;
+};
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {})
+    },
+    cache: "no-store"
+  });
+
+  const payload = (await response.json().catch(() => null)) as
+    | ApiEnvelope<T>
+    | { success: false; error?: string }
+    | null;
+
+  if (!response.ok || !payload || payload.success !== true) {
+    throw new Error(payload && "error" in payload ? payload.error ?? "Request failed" : "Request failed");
+  }
+
+  return payload.data;
+}
+
+export async function getQrLookup(code: string) {
+  return request<QrLookupResponse>(`/v1/public/qr/${encodeURIComponent(code)}`);
+}
+
+export async function getVenueMenu(venueId: string, sort: "latest" | "popular" = "latest") {
+  return request<VenueMenuResponse>(
+    `/v1/public/venues/${encodeURIComponent(venueId)}/menu?sort=${sort}`
+  );
+}
+
+export async function createGuestSession(code: string) {
+  return request<SessionResponse>("/v1/public/sessions", {
+    method: "POST",
+    body: JSON.stringify({ code })
+  });
+}
+
+export async function addCartItem(sessionId: string, menuItemId: string, quantity = 1) {
+  return request<CartResponse>(`/v1/public/carts/${encodeURIComponent(sessionId)}/items`, {
+    method: "POST",
+    body: JSON.stringify({ menuItemId, quantity })
+  });
+}
+
+export async function submitOrder(sessionId: string, notes?: string) {
+  return request<OrderResponse>("/v1/public/orders", {
+    method: "POST",
+    body: JSON.stringify({ sessionId, notes })
+  });
+}
+
+export async function requestWaiter(
+  sessionId: string,
+  type: "call_waiter" | "request_bill"
+) {
+  return request<WaiterRequestResponse>("/v1/public/waiter-requests", {
+    method: "POST",
+    body: JSON.stringify({ sessionId, type })
+  });
+}
+
+export async function likeMenuItem(sessionId: string, itemId: string) {
+  return request<LikeResponse>(`/v1/public/items/${encodeURIComponent(itemId)}/likes`, {
+    method: "POST",
+    body: JSON.stringify({ sessionId })
+  });
+}
+
+type AdminOverviewResponse = {
+  activeTables: number;
+  openOrders: number;
+  todaySales: number;
+  averagePrepMinutes: number;
+  likesCount: number;
+};
+
+export async function getAdminOverview(venueId?: string) {
+  const suffix = venueId ? `?venueId=${encodeURIComponent(venueId)}` : "";
+  return request<AdminOverviewResponse>(`/v1/admin/overview${suffix}`);
+}
+

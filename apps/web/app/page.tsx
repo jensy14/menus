@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { demoCategories, demoMenuItems, demoVenue } from "@menus/shared/prototype";
 
 const feedSummary = [
@@ -19,7 +20,9 @@ export default function HomePage() {
             platos más queridos del restaurante.
           </p>
           <div className="hero-actions">
-            <button className="primary">Abrir menú</button>
+            <Link className="primary" href="/menu/qr-sunset-12">
+              Abrir menú
+            </Link>
             <button className="secondary">Descargar app</button>
           </div>
         </div>
@@ -31,6 +34,9 @@ export default function HomePage() {
             ))}
           </div>
           <span className="qr-foot">Escanea y pide sin esperar</span>
+          <Link className="ghost" href="/admin">
+            Ir al panel
+          </Link>
         </div>
       </section>
 
@@ -107,4 +113,3 @@ export default function HomePage() {
     </main>
   );
 }
-

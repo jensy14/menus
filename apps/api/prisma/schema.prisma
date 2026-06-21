@@ -1,10 +1,10 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum VenueKind {
@@ -65,6 +65,7 @@ model Venue {
   tables      Table[]
   categories  MenuCategory[]
   menuItems   MenuItem[]
+  orders      Order[]
 }
 
 model Area {
@@ -92,6 +93,7 @@ model Table {
   qrCode     QRCode?
   sessions   GuestSession[]
   waiterRequests WaiterRequest[]
+  orders     Order[]
 }
 
 model QRCode {
@@ -121,8 +123,12 @@ model MenuCategory {
   emoji     String?
   order     Int       @default(0)
   active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   venue     Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
   items     MenuItem[]
+
+  @@unique([venueId, name])
 }
 
 model MenuItem {
@@ -131,9 +137,11 @@ model MenuItem {
   categoryId   String
   name         String
   description  String
-  price        Decimal           @db.Numeric(12, 2)
+  price        Decimal
   etaMinutes   Int               @default(0)
   active       Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
   venue        Venue             @relation(fields: [venueId], references: [id], onDelete: Cascade)
   category     MenuCategory      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   media        MenuItemMedia[]
@@ -141,6 +149,8 @@ model MenuItem {
   orderItems   OrderItem[]
   likes        ItemLike[]
   cartItems    CartItem[]
+
+  @@unique([venueId, name])
 }
 
 model MenuItemMedia {
@@ -175,7 +185,7 @@ model CartItem {
   cartId     String
   menuItemId String
   quantity   Int      @default(1)
-  unitPrice  Decimal  @db.Numeric(12, 2)
+  unitPrice  Decimal
   cart       Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
 }
@@ -200,7 +210,7 @@ model OrderItem {
   orderId    String
   menuItemId String
   quantity   Int
-  unitPrice  Decimal  @db.Numeric(12, 2)
+  unitPrice  Decimal
   titleSnapshot String
   order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
@@ -226,4 +236,3 @@ model ItemLike {
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
   @@unique([sessionId, menuItemId])
 }
-

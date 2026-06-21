@@ -8,8 +8,10 @@
   "scripts": {
     "dev:api": "npm run dev -w @menus/api",
     "dev:web": "npm run dev -w @menus/web",
+    "db:generate": "npm run prisma:generate -w @menus/api",
+    "db:migrate": "npm run prisma:migrate -w @menus/api",
+    "db:seed": "npm run prisma:seed -w @menus/api",
     "typecheck": "npm run typecheck -w @menus/shared && npm run typecheck -w @menus/api && npm run typecheck -w @menus/web",
     "prisma:generate": "npm run prisma:generate -w @menus/api"
   }
 }
-

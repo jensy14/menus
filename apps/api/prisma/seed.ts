@@ -1,0 +1,347 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient, type VenueKind } from "../src/generated/prisma/client";
+import { demoCategories, demoMenuItems } from "@menus/shared/prototype";
+
+const connectionString =
+  process.env.DATABASE_URL ?? "postgresql://menus:menus@localhost:5432/menus?schema=public";
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString })
+});
+
+async function main() {
+  const tenant = await prisma.tenant.upsert({
+    where: { slug: "sunset-group" },
+    update: {},
+    create: {
+      name: "Sunset Group",
+      slug: "sunset-group"
+    }
+  });
+
+  const restaurant = await prisma.venue.upsert({
+    where: { id: "venue_sunset_kitchen" },
+    update: {},
+    create: {
+      id: "venue_sunset_kitchen",
+      tenantId: tenant.id,
+      kind: "restaurant" satisfies VenueKind,
+      name: "Sunset Kitchen",
+      city: "Santo Domingo"
+    }
+  });
+
+  const foodpark = await prisma.venue.upsert({
+    where: { id: "venue_sunset_foodpark" },
+    update: {},
+    create: {
+      id: "venue_sunset_foodpark",
+      tenantId: tenant.id,
+      kind: "foodpark" satisfies VenueKind,
+      name: "Sunset Food Park",
+      city: "Santo Domingo"
+    }
+  });
+
+  const terrace = await prisma.area.upsert({
+    where: {
+      id: "area_terrace"
+    },
+    update: {},
+    create: {
+      id: "area_terrace",
+      venueId: restaurant.id,
+      name: "Terraza",
+      order: 1
+    }
+  });
+
+  const bar = await prisma.area.upsert({
+    where: {
+      id: "area_bar"
+    },
+    update: {},
+    create: {
+      id: "area_bar",
+      venueId: restaurant.id,
+      name: "Bar",
+      order: 2
+    }
+  });
+
+  const table12 = await prisma.table.upsert({
+    where: { code: "qr-sunset-12" },
+    update: {},
+    create: {
+      venueId: restaurant.id,
+      areaId: terrace.id,
+      code: "qr-sunset-12",
+      label: "Mesa 12"
+    }
+  });
+
+  const table13 = await prisma.table.upsert({
+    where: { code: "qr-sunset-13" },
+    update: {},
+    create: {
+      venueId: restaurant.id,
+      areaId: bar.id,
+      code: "qr-sunset-13",
+      label: "Mesa 13"
+    }
+  });
+
+  await prisma.qRCode.upsert({
+    where: { tableId: table12.id },
+    update: {
+      value: table12.code
+    },
+    create: {
+      tableId: table12.id,
+      value: table12.code
+    }
+  });
+
+  await prisma.qRCode.upsert({
+    where: { tableId: table13.id },
+    update: {
+      value: table13.code
+    },
+    create: {
+      tableId: table13.id,
+      value: table13.code
+    }
+  });
+
+  const categoryIds: Record<string, string> = {};
+  for (const category of demoCategories) {
+    const created = await prisma.menuCategory.upsert({
+      where: {
+        venueId_name: {
+          venueId: restaurant.id,
+          name: category.name
+        }
+      },
+      update: {
+        emoji: category.emoji,
+        active: true
+      },
+      create: {
+        venueId: restaurant.id,
+        name: category.name,
+        emoji: category.emoji,
+        order: demoCategories.indexOf(category)
+      }
+    });
+
+    categoryIds[category.id] = created.id;
+  }
+
+  const itemIds: Record<string, string> = {};
+  for (const item of demoMenuItems) {
+    const category =
+      item.name === "Pasta Trufada"
+        ? categoryIds.cat_pastas
+        : item.name === "Smash Burger"
+          ? categoryIds.cat_starters
+          : categoryIds.cat_drinks;
+
+    const created = await prisma.menuItem.upsert({
+      where: {
+        venueId_name: {
+          venueId: restaurant.id,
+          name: item.name
+        }
+      },
+      update: {
+        description: item.description,
+        price: item.price,
+        etaMinutes: item.etaMinutes,
+        active: true
+      },
+      create: {
+        venueId: restaurant.id,
+        categoryId: category,
+        name: item.name,
+        description: item.description,
+        price: item.price,
+        etaMinutes: item.etaMinutes
+      }
+    });
+
+    itemIds[item.id] = created.id;
+
+    await prisma.menuItemMedia.deleteMany({
+      where: {
+        menuItemId: created.id
+      }
+    });
+
+    await prisma.menuItemMedia.createMany({
+      data: item.media.map((media, index) => ({
+        menuItemId: created.id,
+        type: media.type,
+        src: media.src,
+        alt: media.alt,
+        order: index
+      }))
+    });
+
+    await prisma.menuItemAllergen.deleteMany({
+      where: {
+        menuItemId: created.id
+      }
+    });
+
+    if (item.name === "Smash Burger") {
+      await prisma.menuItemAllergen.createMany({
+        data: [
+          {
+            menuItemId: created.id,
+            label: "Gluten"
+          },
+          {
+            menuItemId: created.id,
+            label: "Lactosa"
+          }
+        ]
+      });
+    }
+  }
+
+  const session =
+    (await prisma.guestSession.findFirst({
+      where: {
+        tableId: table12.id,
+        endedAt: null
+      },
+      orderBy: {
+        startedAt: "desc"
+      }
+    })) ??
+    (await prisma.guestSession.create({
+      data: {
+        tableId: table12.id
+      }
+    }));
+
+  const cart = await prisma.cart.upsert({
+    where: {
+      sessionId: session.id
+    },
+    update: {
+      status: "submitted"
+    },
+    create: {
+      sessionId: session.id,
+      status: "submitted"
+    }
+  });
+
+  await prisma.cartItem.deleteMany({
+    where: {
+      cartId: cart.id
+    }
+  });
+
+  await prisma.cartItem.createMany({
+    data: [
+      {
+        cartId: cart.id,
+        menuItemId: itemIds.item_truffle_pasta,
+        quantity: 2,
+        unitPrice: 18
+      },
+      {
+        cartId: cart.id,
+        menuItemId: itemIds.item_mango_mojito,
+        quantity: 1,
+        unitPrice: 9
+      }
+    ]
+  });
+
+  const order =
+    (await prisma.order.findFirst({
+      where: {
+        sessionId: session.id,
+        notes: "Mesa lista para pedir."
+      }
+    })) ??
+    (await prisma.order.create({
+      data: {
+        sessionId: session.id,
+        tableId: table12.id,
+        venueId: restaurant.id,
+        status: "submitted",
+        notes: "Mesa lista para pedir."
+      }
+    }));
+
+  await prisma.orderItem.deleteMany({
+    where: {
+      orderId: order.id
+    }
+  });
+
+  await prisma.orderItem.createMany({
+    data: [
+      {
+        orderId: order.id,
+        menuItemId: itemIds.item_truffle_pasta,
+        quantity: 2,
+        unitPrice: 18,
+        titleSnapshot: "Pasta Trufada"
+      },
+      {
+        orderId: order.id,
+        menuItemId: itemIds.item_mango_mojito,
+        quantity: 1,
+        unitPrice: 9,
+        titleSnapshot: "Mojito de Mango"
+      }
+    ]
+  });
+
+  const existingRequest = await prisma.waiterRequest.findFirst({
+    where: {
+      sessionId: session.id,
+      type: "call_waiter"
+    }
+  });
+
+  if (!existingRequest) {
+    await prisma.waiterRequest.create({
+      data: {
+        sessionId: session.id,
+        tableId: table12.id,
+        type: "call_waiter"
+      }
+    });
+  }
+
+  await prisma.itemLike.create({
+    data: {
+      sessionId: session.id,
+      menuItemId: itemIds.item_truffle_pasta
+    }
+  });
+
+  await prisma.itemLike.create({
+    data: {
+      sessionId: session.id,
+      menuItemId: itemIds.item_mango_mojito
+    }
+  });
+
+  void foodpark;
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

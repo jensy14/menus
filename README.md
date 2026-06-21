@@ -29,10 +29,18 @@ La fase 1 deja lista la base del producto:
 - scaffold técnico monorepo;
 - Docker para desarrollo local.
 
+## Fase 2
+La fase 2 conecta el backend con PostgreSQL y Prisma 7:
+- `prisma.config.ts` centraliza la conexión;
+- el cliente Prisma se regenera automáticamente antes de `dev` y `typecheck`;
+- existe una migración inicial en `apps/api/prisma/migrations/0001_init`;
+- el seed crea un restaurante demo, mesas, QR, menú y actividad base.
+
 ## Comandos
 - `npm install`
 - `npm run dev:web`
 - `npm run dev:api`
 - `npm run typecheck`
 - `docker compose up --build`
-
+- `npm run db:generate`
+- `npm run db:seed`

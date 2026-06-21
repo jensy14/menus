@@ -52,6 +52,18 @@ La fase 4 añade operación de cocina y servicio:
 - ETA básico de salida según carga de pedidos;
 - vista inicial lista para staff con refresco automático.
 
+## Fase 5
+La fase 5 deja la arquitectura lista para Vercel + VPS:
+- la web usa `/api/backend` como proxy estable;
+- el backend del VPS es el único que toca PostgreSQL;
+- `BACKEND_API_URL` define a qué backend apunta el frontend;
+- el despliegue local y remoto comparten el mismo contrato de API.
+
+## Variables de despliegue
+- `NEXT_PUBLIC_API_URL=/api/backend`
+- `BACKEND_API_URL=http://5.161.245.224:4000`
+- `DATABASE_URL=postgresql://menus:<password>@menus_postgres:5432/menus?schema=public`
+
 ## Comandos
 - `npm install`
 - `npm run dev:web`

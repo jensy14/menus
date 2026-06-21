@@ -58,6 +58,7 @@ La fase 5 deja la arquitectura lista para Vercel + VPS:
 - el backend del VPS es el único que toca PostgreSQL;
 - `BACKEND_API_URL` define a qué backend apunta el frontend;
 - el despliegue local y remoto comparten el mismo contrato de API.
+- el repo expone una entrada Next en la raíz para que Vercel no dependa de seleccionar `apps/web` manualmente.
 
 ## Variables de despliegue
 - `NEXT_PUBLIC_API_URL=/api/backend`

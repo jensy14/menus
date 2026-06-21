@@ -1,0 +1,15 @@
+{
+  "name": "menus-platform",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @menus/api",
+    "dev:web": "npm run dev -w @menus/web",
+    "typecheck": "npm run typecheck -w @menus/shared && npm run typecheck -w @menus/api && npm run typecheck -w @menus/web",
+    "prisma:generate": "npm run prisma:generate -w @menus/api"
+  }
+}
+

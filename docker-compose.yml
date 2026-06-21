@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: menus-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: menus
+      POSTGRES_USER: menus
+      POSTGRES_PASSWORD: menus
+    ports:
+      - "5432:5432"
+    volumes:
+      - menus_pgdata:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: menus-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://menus:menus@db:5432/menus?schema=public
+      API_PORT: 4000
+    ports:
+      - "4000:4000"
+    depends_on:
+      - db
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: menus-web
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  menus_pgdata:
+

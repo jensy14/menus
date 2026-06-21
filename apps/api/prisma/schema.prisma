@@ -1,0 +1,229 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum VenueKind {
+  restaurant
+  foodpark
+}
+
+enum WaiterRequestType {
+  call_waiter
+  request_bill
+}
+
+enum OrderStatus {
+  draft
+  submitted
+  accepted
+  in_kitchen
+  served
+  closed
+  cancelled
+}
+
+model Tenant {
+  id            String        @id @default(cuid())
+  name          String
+  slug          String        @unique
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  venues        Venue[]
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id         String   @id @default(cuid())
+  tenantId   String
+  plan       String
+  status     String
+  startsAt   DateTime?
+  endsAt     DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model Venue {
+  id          String         @id @default(cuid())
+  tenantId    String
+  parentId    String?
+  kind        VenueKind
+  name        String
+  city        String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent      Venue?         @relation("VenueTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Venue[]        @relation("VenueTree")
+  areas       Area[]
+  tables      Table[]
+  categories  MenuCategory[]
+  menuItems   MenuItem[]
+}
+
+model Area {
+  id        String   @id @default(cuid())
+  venueId   String
+  name      String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  tables    Table[]
+}
+
+model Table {
+  id         String   @id @default(cuid())
+  venueId    String
+  areaId     String?
+  code       String   @unique
+  label      String
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  venue      Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  area       Area?    @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  qrCode     QRCode?
+  sessions   GuestSession[]
+  waiterRequests WaiterRequest[]
+}
+
+model QRCode {
+  id        String   @id @default(cuid())
+  tableId   String   @unique
+  value     String   @unique
+  createdAt DateTime @default(now())
+  table     Table    @relation(fields: [tableId], references: [id], onDelete: Cascade)
+}
+
+model GuestSession {
+  id         String   @id @default(cuid())
+  tableId    String
+  startedAt  DateTime @default(now())
+  endedAt    DateTime?
+  table      Table    @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  cart       Cart?
+  orders     Order[]
+  likes      ItemLike[]
+  waiterRequests WaiterRequest[]
+}
+
+model MenuCategory {
+  id        String    @id @default(cuid())
+  venueId   String
+  name      String
+  emoji     String?
+  order     Int       @default(0)
+  active    Boolean   @default(true)
+  venue     Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  items     MenuItem[]
+}
+
+model MenuItem {
+  id           String            @id @default(cuid())
+  venueId      String
+  categoryId   String
+  name         String
+  description  String
+  price        Decimal           @db.Numeric(12, 2)
+  etaMinutes   Int               @default(0)
+  active       Boolean           @default(true)
+  venue        Venue             @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  category     MenuCategory      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  media        MenuItemMedia[]
+  allergens    MenuItemAllergen[]
+  orderItems   OrderItem[]
+  likes        ItemLike[]
+  cartItems    CartItem[]
+}
+
+model MenuItemMedia {
+  id         String   @id @default(cuid())
+  menuItemId String
+  type       String
+  src        String
+  alt        String?
+  order      Int      @default(0)
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+}
+
+model MenuItemAllergen {
+  id         String   @id @default(cuid())
+  menuItemId String
+  label      String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+}
+
+model Cart {
+  id         String   @id @default(cuid())
+  sessionId  String   @unique
+  status     String   @default("open")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  session    GuestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  items      CartItem[]
+}
+
+model CartItem {
+  id         String   @id @default(cuid())
+  cartId     String
+  menuItemId String
+  quantity   Int      @default(1)
+  unitPrice  Decimal  @db.Numeric(12, 2)
+  cart       Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+}
+
+model Order {
+  id         String      @id @default(cuid())
+  sessionId  String
+  tableId    String
+  venueId    String
+  status     OrderStatus @default(submitted)
+  notes      String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  session    GuestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  table      Table       @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  venue      Venue       @relation(fields: [venueId], references: [id], onDelete: Restrict)
+  items      OrderItem[]
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  menuItemId String
+  quantity   Int
+  unitPrice  Decimal  @db.Numeric(12, 2)
+  titleSnapshot String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+}
+
+model WaiterRequest {
+  id         String           @id @default(cuid())
+  sessionId  String
+  tableId    String
+  type       WaiterRequestType
+  status     String           @default("open")
+  createdAt  DateTime         @default(now())
+  session    GuestSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  table      Table            @relation(fields: [tableId], references: [id], onDelete: Cascade)
+}
+
+model ItemLike {
+  id         String   @id @default(cuid())
+  sessionId  String
+  menuItemId String
+  createdAt  DateTime @default(now())
+  session    GuestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  @@unique([sessionId, menuItemId])
+}
+

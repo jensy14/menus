@@ -1,5 +1,11 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "/api/backend";
+const isServer = typeof window === "undefined";
+
+export const API_BASE_URL = isServer
+  ? process.env.BACKEND_API_URL ??
+    (process.env.NODE_ENV === "production"
+      ? "http://5.161.245.224:4000"
+      : "http://localhost:4000")
+  : process.env.NEXT_PUBLIC_API_URL ?? "/api/backend";
 
 type ApiEnvelope<T> = {
   success: true;

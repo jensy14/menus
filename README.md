@@ -44,6 +44,14 @@ La fase 3 conecta la web real con el API:
 - panel restaurante con métricas vivas;
 - landing principal con acceso al demo.
 
+## Fase 4
+La fase 4 añade operación de cocina y servicio:
+- tablero de cocina en `/admin/kitchen`;
+- estados de órdenes para avanzar la cola operativa;
+- gestión de solicitudes del mesero y de cuenta;
+- ETA básico de salida según carga de pedidos;
+- vista inicial lista para staff con refresco automático.
+
 ## Comandos
 - `npm install`
 - `npm run dev:web`

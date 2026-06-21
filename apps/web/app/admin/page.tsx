@@ -14,7 +14,8 @@ export default async function AdminPage() {
         { label: "Órdenes abiertas", value: `${overview.openOrders}` },
         { label: "Ventas de hoy", value: `$${overview.todaySales.toFixed(2)}` },
         { label: "Mesas activas", value: `${overview.activeTables}` },
-        { label: "ETA promedio", value: `${overview.averagePrepMinutes}m` }
+        { label: "ETA promedio", value: `${overview.averagePrepMinutes}m` },
+        { label: "Solicitudes", value: `${overview.openWaiterRequests}` }
       ]
     : [];
 
@@ -47,6 +48,9 @@ export default async function AdminPage() {
         <div className="admin-actions">
           <Link className="primary" href={`/menu/${code}`}>
             Ver QR demo
+          </Link>
+          <Link className="secondary" href="/admin/kitchen">
+            Abrir cocina
           </Link>
           <button className="secondary">Gestionar menú</button>
         </div>

@@ -2,10 +2,44 @@ import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { toMoney, toNumber } from "../lib/serialize.js";
 
+const orderStatusOrder = {
+  submitted: 0,
+  accepted: 1,
+  in_kitchen: 2,
+  served: 3,
+  closed: 4,
+  cancelled: 5,
+  draft: 6
+} as const;
+
+const activeWaiterStatuses = ["open", "in_progress"] as const;
+
 function startOfDay() {
   const value = new Date();
   value.setHours(0, 0, 0, 0);
   return value;
+}
+
+function calculateBaseMinutes(items: Array<{ quantity: number; menuItem: { etaMinutes: number } }>) {
+  return items.reduce((sum, item) => sum + item.menuItem.etaMinutes * item.quantity, 0);
+}
+
+function calculateEstimatedQueueMinutes(
+  orders: Array<{ items: Array<{ quantity: number; menuItem: { etaMinutes: number } }> }>
+) {
+  let runningMinutes = 0;
+
+  return orders.map((order) => {
+    const baseMinutes = calculateBaseMinutes(order.items);
+    const estimatedMinutes = Math.max(5, Math.round(baseMinutes + runningMinutes * 0.35));
+    runningMinutes += baseMinutes;
+
+    return estimatedMinutes;
+  });
+}
+
+function normalizeStatus(status: string) {
+  return status in orderStatusOrder ? status : "submitted";
 }
 
 export async function registerAdminRoutes(app: FastifyInstance) {
@@ -13,9 +47,10 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     const venueId = (request.query as { venueId?: string }).venueId;
     const whereVenue = venueId ? { venueId } : {};
     const whereOrders = venueId ? { venueId } : {};
+    const waiterWhere = venueId ? { table: { venueId } } : {};
     const today = startOfDay();
 
-    const [activeTables, openOrders, todayOrders, likesCount] = await Promise.all([
+    const [activeTables, openOrders, todayOrders, likesCount, openWaiterRequests] = await Promise.all([
       prisma.table.count({
         where: {
           active: true,
@@ -45,7 +80,15 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           }
         }
       }),
-      prisma.itemLike.count()
+      prisma.itemLike.count(),
+      prisma.waiterRequest.count({
+        where: {
+          status: {
+            in: [...activeWaiterStatuses]
+          },
+          ...waiterWhere
+        }
+      })
     ]);
 
     const todaySales = todayOrders.reduce(
@@ -70,7 +113,193 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         openOrders,
         todaySales: toMoney(todaySales),
         averagePrepMinutes,
-        likesCount
+        likesCount,
+        openWaiterRequests
+      }
+    };
+  });
+
+  app.get("/v1/admin/kitchen", async (request) => {
+    const venueId = (request.query as { venueId?: string }).venueId;
+    const whereOrders = venueId ? { venueId } : {};
+    const waiterWhere = venueId ? { table: { venueId } } : {};
+
+    const [orders, waiterRequests] = await Promise.all([
+      prisma.order.findMany({
+        where: whereOrders,
+        orderBy: {
+          createdAt: "asc"
+        },
+        include: {
+          table: {
+            include: {
+              area: true
+            }
+          },
+          items: {
+            include: {
+              menuItem: true
+            }
+          }
+        }
+      }),
+      prisma.waiterRequest.findMany({
+        where: {
+          status: {
+            in: [...activeWaiterStatuses]
+          },
+          ...waiterWhere
+        },
+        orderBy: {
+          createdAt: "desc"
+        },
+        include: {
+          table: true
+        }
+      })
+    ]);
+
+    const activeOrders = orders.filter((order) => order.status !== "cancelled" && order.status !== "closed");
+    const estimatedMinutes = calculateEstimatedQueueMinutes(
+      activeOrders.map((order) => ({
+        items: order.items
+      }))
+    );
+    const etaByOrderId = new Map(
+      activeOrders.map((order, index) => [order.id, estimatedMinutes[index] ?? 0] as const)
+    );
+
+    const transformedOrders = orders
+      .map((order) => ({
+        id: order.id,
+        table: order.table.label,
+        area: order.table.area?.name ?? null,
+        status: normalizeStatus(order.status),
+        total: toMoney(
+          order.items.reduce((sum, item) => sum + toNumber(item.unitPrice) * item.quantity, 0)
+        ),
+        createdAt: order.createdAt,
+        etaMinutes: etaByOrderId.get(order.id) ?? 0,
+        items: order.items.map((item) => ({
+          name: item.menuItem.name,
+          quantity: item.quantity,
+          unitPrice: toMoney(item.unitPrice)
+        }))
+      }))
+      .sort((left, right) => {
+        const statusDiff = orderStatusOrder[left.status as keyof typeof orderStatusOrder] -
+          orderStatusOrder[right.status as keyof typeof orderStatusOrder];
+
+        if (statusDiff !== 0) {
+          return statusDiff;
+        }
+
+        return left.createdAt.getTime() - right.createdAt.getTime();
+      });
+
+    const totalActive = activeOrders.length;
+    const inKitchen = transformedOrders.filter((order) => order.status === "in_kitchen").length;
+    const servedToday = transformedOrders.filter((order) => order.status === "served").length;
+    const averageQueueMinutes =
+      activeOrders.length === 0
+        ? 0
+        : Math.round(estimatedMinutes.reduce((sum, value) => sum + value, 0) / activeOrders.length);
+
+    return {
+      success: true,
+      data: {
+        venueId: venueId ?? null,
+        summary: {
+          totalActive,
+          inKitchen,
+          servedToday,
+          openWaiterRequests: waiterRequests.length,
+          averageQueueMinutes
+        },
+        orders: transformedOrders,
+        waiterRequests: waiterRequests.map((request) => ({
+          id: request.id,
+          table: request.table.label,
+          type: request.type,
+          status: request.status,
+          createdAt: request.createdAt
+        }))
+      }
+    };
+  });
+
+  app.patch("/v1/admin/orders/:orderId/status", async (request, reply) => {
+    const { orderId } = request.params as { orderId: string };
+    const body = request.body as { status?: keyof typeof orderStatusOrder };
+
+    if (!body?.status || !(body.status in orderStatusOrder)) {
+      return reply.code(400).send({
+        success: false,
+        error: "status is invalid"
+      });
+    }
+
+    const order = await prisma.order.findUnique({
+      where: { id: orderId }
+    });
+
+    if (!order) {
+      return reply.code(404).send({
+        success: false,
+        error: "Order not found"
+      });
+    }
+
+    const updated = await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        status: body.status
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        orderId: updated.id,
+        status: updated.status
+      }
+    };
+  });
+
+  app.patch("/v1/admin/waiter-requests/:requestId/status", async (request, reply) => {
+    const { requestId } = request.params as { requestId: string };
+    const body = request.body as { status?: "open" | "in_progress" | "closed" };
+
+    if (!body?.status || !["open", "in_progress", "closed"].includes(body.status)) {
+      return reply.code(400).send({
+        success: false,
+        error: "status is invalid"
+      });
+    }
+
+    const waiterRequest = await prisma.waiterRequest.findUnique({
+      where: { id: requestId }
+    });
+
+    if (!waiterRequest) {
+      return reply.code(404).send({
+        success: false,
+        error: "Waiter request not found"
+      });
+    }
+
+    const updated = await prisma.waiterRequest.update({
+      where: { id: requestId },
+      data: {
+        status: body.status
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        requestId: updated.id,
+        status: updated.status
       }
     };
   });

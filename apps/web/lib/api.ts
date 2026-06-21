@@ -171,6 +171,7 @@ type AdminOverviewResponse = {
   todaySales: number;
   averagePrepMinutes: number;
   likesCount: number;
+  openWaiterRequests: number;
 };
 
 export async function getAdminOverview(venueId?: string) {
@@ -178,3 +179,69 @@ export async function getAdminOverview(venueId?: string) {
   return request<AdminOverviewResponse>(`/v1/admin/overview${suffix}`);
 }
 
+export type KitchenOrder = {
+  id: string;
+  table: string;
+  area: string | null;
+  status: "draft" | "submitted" | "accepted" | "in_kitchen" | "served" | "closed" | "cancelled";
+  total: number;
+  createdAt: string;
+  etaMinutes: number;
+  items: Array<{
+    name: string;
+    quantity: number;
+    unitPrice: number;
+  }>;
+};
+
+export type KitchenWaiterRequest = {
+  id: string;
+  table: string;
+  type: "call_waiter" | "request_bill";
+  status: "open" | "in_progress" | "closed";
+  createdAt: string;
+};
+
+export type KitchenBoardResponse = {
+  venueId: string | null;
+  summary: {
+    totalActive: number;
+    inKitchen: number;
+    servedToday: number;
+    openWaiterRequests: number;
+    averageQueueMinutes: number;
+  };
+  orders: KitchenOrder[];
+  waiterRequests: KitchenWaiterRequest[];
+};
+
+export async function getKitchenBoard(venueId?: string) {
+  const suffix = venueId ? `?venueId=${encodeURIComponent(venueId)}` : "";
+  return request<KitchenBoardResponse>(`/v1/admin/kitchen${suffix}`);
+}
+
+export async function updateOrderStatus(
+  orderId: string,
+  status: KitchenOrder["status"]
+) {
+  return request<{ orderId: string; status: KitchenOrder["status"] }>(
+    `/v1/admin/orders/${encodeURIComponent(orderId)}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status })
+    }
+  );
+}
+
+export async function updateWaiterRequestStatus(
+  requestId: string,
+  status: KitchenWaiterRequest["status"]
+) {
+  return request<{ requestId: string; status: KitchenWaiterRequest["status"] }>(
+    `/v1/admin/waiter-requests/${encodeURIComponent(requestId)}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status })
+    }
+  );
+}

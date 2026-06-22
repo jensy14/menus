@@ -11,6 +11,8 @@ coverage
 *.log
 *.tsbuildinfo
 apps/api/prisma/migrations
+!apps/api/prisma/migrations/
+!apps/api/prisma/migrations/**
 apps/api/.prisma
 apps/api/src/generated
 docker-data

@@ -172,7 +172,7 @@ export async function likeMenuItem(sessionId: string, itemId: string) {
   });
 }
 
-type AdminOverviewResponse = {
+export type AdminOverviewResponse = {
   activeTables: number;
   openOrders: number;
   todaySales: number;
@@ -184,6 +184,195 @@ type AdminOverviewResponse = {
 export async function getAdminOverview(venueId?: string, headers?: HeadersInit) {
   const suffix = venueId ? `?venueId=${encodeURIComponent(venueId)}` : "";
   return request<AdminOverviewResponse>(`/v1/admin/overview${suffix}`, undefined, headers);
+}
+
+export type AdminMenuCategory = {
+  id: string;
+  name: string;
+  emoji: string | null;
+  active: boolean;
+  items: Array<{
+    id: string;
+    categoryId: string;
+    name: string;
+    price: number;
+    likes: number;
+    ordersCount: number;
+    active: boolean;
+  }>;
+};
+
+export async function getAdminMenu(venueId?: string, headers?: HeadersInit) {
+  const suffix = venueId ? `?venueId=${encodeURIComponent(venueId)}` : "";
+  return request<AdminMenuCategory[]>(`/v1/admin/menu${suffix}`, undefined, headers);
+}
+
+export async function getAdminAreas(venueId?: string, headers?: HeadersInit) {
+  const suffix = venueId ? `?venueId=${encodeURIComponent(venueId)}` : "";
+  return request<AdminArea[]>(`/v1/admin/areas${suffix}`, undefined, headers);
+}
+
+export type AdminArea = {
+  id: string;
+  venueId: string;
+  name: string;
+  order: number;
+  tablesCount: number;
+};
+
+export type AdminTable = {
+  id: string;
+  label: string;
+  code: string;
+  area: string | null;
+  active: boolean;
+  sessionActive: boolean;
+};
+
+export async function createAdminMenuCategory(
+  body: { venueId?: string; name: string; emoji?: string; order?: number },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; venueId: string; name: string; emoji: string; order: number }>(
+    "/v1/admin/menu/categories",
+    {
+      method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function createAdminMenuItem(
+  body: {
+    venueId?: string;
+    categoryId: string;
+    name: string;
+    description: string;
+    price: number;
+    etaMinutes: number;
+    media?: Array<{ type: string; src: string; alt: string; order?: number }>;
+  },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; venueId: string; categoryId: string; name: string; description: string; price: number; etaMinutes: number }>(
+    "/v1/admin/menu/items",
+    {
+      method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function updateAdminMenuItem(
+  itemId: string,
+  body: {
+    name?: string;
+    description?: string;
+    price?: number;
+    etaMinutes?: number;
+    active?: boolean;
+    categoryId?: string;
+  },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; name: string; price: number; etaMinutes: number; active: boolean }>(
+    `/v1/admin/menu/items/${encodeURIComponent(itemId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function createAdminArea(body: { venueId?: string; name: string; order?: number }, headers?: HeadersInit) {
+  return request<{ id: string; venueId: string; name: string; order: number }>(
+    "/v1/admin/areas",
+    {
+      method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function createAdminTable(
+  body: { venueId?: string; areaId?: string | null; label: string; code?: string; active?: boolean },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; venueId: string; areaId: string | null; label: string; code: string; active: boolean }>(
+    "/v1/admin/tables",
+    {
+      method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function getAdminTables(
+  venueId?: string,
+  headers?: HeadersInit
+) {
+  const suffix = venueId ? `?venueId=${encodeURIComponent(venueId)}` : "";
+  return request<AdminTable[]>(`/v1/admin/tables${suffix}`, undefined, headers);
+}
+
+export type AdminTeamMember = {
+  id: string;
+  venueId: string | null;
+  name: string;
+  email: string;
+  role: "super_admin" | "owner" | "manager" | "kitchen" | "waiter" | "cashier" | "analyst";
+  active: boolean;
+};
+
+export async function getAdminTeam(venueId?: string, headers?: HeadersInit) {
+  const suffix = venueId ? `?venueId=${encodeURIComponent(venueId)}` : "";
+  return request<AdminTeamMember[]>(`/v1/admin/team${suffix}`, undefined, headers);
+}
+
+export async function createAdminTeamMember(
+  body: {
+    venueId?: string | null;
+    name: string;
+    email: string;
+    role: AdminTeamMember["role"];
+    active?: boolean;
+  },
+  headers?: HeadersInit
+) {
+  return request<AdminTeamMember>(
+    "/v1/admin/team",
+    {
+      method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function updateAdminTeamMember(
+  memberId: string,
+  body: Partial<{
+    venueId: string | null;
+    name: string;
+    email: string;
+    role: AdminTeamMember["role"];
+    active: boolean;
+  }>,
+  headers?: HeadersInit
+) {
+  return request<AdminTeamMember>(
+    `/v1/admin/team/${encodeURIComponent(memberId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
 }
 
 export type KitchenOrder = {

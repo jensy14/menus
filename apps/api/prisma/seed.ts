@@ -44,6 +44,58 @@ async function main() {
     }
   });
 
+  const members = [
+    {
+      venueId: null,
+      name: "Super Admin Botana",
+      email: "admin@botana.local",
+      role: "super_admin" as const
+    },
+    {
+      venueId: restaurant.id,
+      name: "Dueño Botana",
+      email: "owner@botana.local",
+      role: "owner" as const
+    },
+    {
+      venueId: restaurant.id,
+      name: "Cocina Central",
+      email: "kitchen@botana.local",
+      role: "kitchen" as const
+    },
+    {
+      venueId: foodpark.id,
+      name: "Gerencia Food Park",
+      email: "foodpark@botana.local",
+      role: "manager" as const
+    }
+  ];
+
+  for (const member of members) {
+    const existing = await prisma.adminMember.findFirst({
+      where: {
+        venueId: member.venueId,
+        email: member.email
+      }
+    });
+
+    if (existing) {
+      await prisma.adminMember.update({
+        where: { id: existing.id },
+        data: {
+          name: member.name,
+          role: member.role,
+          active: true
+        }
+      });
+      continue;
+    }
+
+    await prisma.adminMember.create({
+      data: member
+    });
+  }
+
   const terrace = await prisma.area.upsert({
     where: {
       id: "area_terrace"

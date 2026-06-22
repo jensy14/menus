@@ -13,33 +13,65 @@ export default async function KitchenPage() {
 
   const venueId = session.role === "owner" ? session.venueId ?? botanaBrand.venueId : botanaBrand.venueId;
   const initialBoard = await getKitchenBoard(venueId, { cookie: await getAdminCookieHeader() }).catch(() => null);
+  const refreshHref = `/admin/kitchen?refresh=${Date.now()}`;
 
   return (
-    <main className="admin-shell">
-      <section className="admin-hero">
-        <div>
-          <p className="eyebrow">Operación</p>
-          <h1>Panel de cocina</h1>
-          <p className="lede">
-            Este tablero controla la cola de pedidos y las solicitudes de servicio con una vista
-            clara, rápida y pensada para staff.
-          </p>
-          <div className="hero-actions">
-            <span className="pill pill-soft small">{session.name}</span>
-            <span className="pill small">{session.role === "super_admin" ? "Super Admin" : "Dueño"}</span>
+    <main className="console-shell">
+      <aside className="console-sidebar">
+        <div className="console-brand">
+          <img className="console-brand-mark" src={botanaBrand.assets.mark} alt="Botana" />
+          <div>
+            <p className="console-brand-kicker">Menus SaaS</p>
+            <strong>Panel de cocina</strong>
           </div>
         </div>
-        <div className="admin-actions">
-          <Link className="primary" href="/admin">
+
+        <nav className="console-nav" aria-label="Navegación de cocina">
+          <a className="console-nav-link" href="/admin">
+            Dashboard
+          </a>
+          <a className="console-nav-link" href="#kitchen-board">
+            Tablero
+          </a>
+        </nav>
+
+        <div className="console-sidebar-card">
+          <span className="console-sidebar-label">Sesión</span>
+          <strong>{session.name}</strong>
+          <p>{session.role === "super_admin" ? "Super Admin" : "Dueño"}</p>
+        </div>
+
+        <div className="console-sidebar-actions">
+          <Link className="console-button console-button-secondary" href="/admin">
             Volver al dashboard
           </Link>
-          <Link className="secondary" href="/api/auth/logout">
+          <Link className="console-button console-button-ghost" href="/api/auth/logout">
             Cerrar sesión
           </Link>
         </div>
-      </section>
+      </aside>
 
-      <KitchenBoard venueId={venueId} initialBoard={initialBoard} />
+      <section className="console-main">
+        <header className="console-topbar">
+          <div>
+            <p className="console-kicker">Operación / Cocina</p>
+            <h1>Pedidos y solicitudes en vivo</h1>
+            <p className="console-subtitle">
+              Cola de cocina, estados de pedidos y llamadas al mesero sincronizadas en tiempo real.
+            </p>
+          </div>
+
+          <div className="console-topbar-actions">
+            <Link className="console-button console-button-secondary" href={refreshHref}>
+              Actualizar
+            </Link>
+          </div>
+        </header>
+
+        <div id="kitchen-board">
+          <KitchenBoard venueId={venueId} initialBoard={initialBoard} />
+        </div>
+      </section>
     </main>
   );
 }

@@ -27,6 +27,16 @@ enum OrderStatus {
   cancelled
 }
 
+enum AdminMemberRole {
+  super_admin
+  owner
+  manager
+  kitchen
+  waiter
+  cashier
+  analyst
+}
+
 model Tenant {
   id            String        @id @default(cuid())
   name          String
@@ -49,6 +59,20 @@ model Subscription {
   tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
 
+model AdminMember {
+  id        String           @id @default(cuid())
+  venueId   String?
+  name      String
+  email     String
+  role      AdminMemberRole
+  active    Boolean          @default(true)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  venue     Venue?           @relation(fields: [venueId], references: [id], onDelete: SetNull)
+
+  @@unique([venueId, email])
+}
+
 model Venue {
   id          String         @id @default(cuid())
   tenantId    String
@@ -63,6 +87,7 @@ model Venue {
   children    Venue[]        @relation("VenueTree")
   areas       Area[]
   tables      Table[]
+  teamMembers AdminMember[]
   categories  MenuCategory[]
   menuItems   MenuItem[]
   orders      Order[]

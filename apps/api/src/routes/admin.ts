@@ -1,6 +1,8 @@
+import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { requireAdminSession, resolveVenueScope } from "../lib/admin-auth.js";
+import { Prisma } from "../generated/prisma/client.js";
 import { toMoney, toNumber } from "../lib/serialize.js";
 
 const orderStatusOrder = {
@@ -41,6 +43,52 @@ function calculateEstimatedQueueMinutes(
 
 function normalizeStatus(status: string) {
   return status in orderStatusOrder ? status : "submitted";
+}
+
+function toNumberValue(value: unknown, fallback = 0) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+
+  return fallback;
+}
+
+function toStringValue(value: unknown, fallback = "") {
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : fallback;
+}
+
+function generateTableCode(label: string) {
+  const slug = label
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return `qr-${slug || "table"}-${crypto.randomUUID().slice(0, 6)}`;
+}
+
+const adminMemberRoles = [
+  "super_admin",
+  "owner",
+  "manager",
+  "kitchen",
+  "waiter",
+  "cashier",
+  "analyst"
+] as const;
+
+type AdminMemberRole = (typeof adminMemberRoles)[number];
+
+function isAdminMemberRole(value: unknown): value is AdminMemberRole {
+  return typeof value === "string" && adminMemberRoles.includes(value as AdminMemberRole);
 }
 
 export async function registerAdminRoutes(app: FastifyInstance) {
@@ -460,14 +508,429 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         id: category.id,
         name: category.name,
         emoji: category.emoji,
+        active: category.active,
         items: category.items.map((item) => ({
           id: item.id,
+          categoryId: item.categoryId,
           name: item.name,
           price: toMoney(item.price),
           likes: item._count.likes,
-          ordersCount: item._count.orderItems
+          ordersCount: item._count.orderItems,
+          active: item.active
         }))
       }))
+    };
+  });
+
+  app.get("/v1/admin/areas", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const venueId = resolveVenueScope(session, (request.query as { venueId?: string }).venueId);
+    const areas = await prisma.area.findMany({
+      where: venueId ? { venueId } : undefined,
+      orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      include: {
+        tables: {
+          orderBy: [{ createdAt: "asc" }]
+        }
+      }
+    });
+
+    return {
+      success: true,
+      data: areas.map((area) => ({
+        id: area.id,
+        venueId: area.venueId,
+        name: area.name,
+        order: area.order,
+        tablesCount: area.tables.length
+      }))
+    };
+  });
+
+  app.get("/v1/admin/team", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const venueId = resolveVenueScope(session, (request.query as { venueId?: string }).venueId);
+    const members = await prisma.adminMember.findMany({
+      where: venueId === null ? undefined : { venueId },
+      orderBy: [{ active: "desc" }, { createdAt: "asc" }]
+    });
+
+    return {
+      success: true,
+      data: members.map((member) => ({
+        id: member.id,
+        venueId: member.venueId,
+        name: member.name,
+        email: member.email,
+        role: member.role,
+        active: member.active
+      }))
+    };
+  });
+
+  app.post("/v1/admin/team", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const body = request.body as {
+      venueId?: string;
+      name?: string;
+      email?: string;
+      role?: string;
+      active?: boolean;
+    };
+
+    const venueId = resolveVenueScope(session, body?.venueId);
+    const name = toStringValue(body?.name);
+    const email = toStringValue(body?.email).toLowerCase();
+    const role = body?.role;
+
+    if (!name || !email || !isAdminMemberRole(role)) {
+      return reply.code(400).send({
+        success: false,
+        error: "name, email and role are required"
+      });
+    }
+
+    const member = await prisma.adminMember.create({
+      data: {
+        venueId,
+        name,
+        email,
+        role,
+        active: typeof body?.active === "boolean" ? body.active : true
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: member.id,
+        venueId: member.venueId,
+        name: member.name,
+        email: member.email,
+        role: member.role,
+        active: member.active
+      }
+    };
+  });
+
+  app.patch("/v1/admin/team/:memberId", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { memberId } = request.params as { memberId: string };
+    const body = request.body as {
+      name?: string;
+      email?: string;
+      role?: string;
+      active?: boolean;
+      venueId?: string | null;
+    };
+
+    const existing = await prisma.adminMember.findUnique({ where: { id: memberId } });
+    if (!existing) {
+      return reply.code(404).send({
+        success: false,
+        error: "Team member not found"
+      });
+    }
+
+    const venueId = resolveVenueScope(session, existing.venueId ?? undefined);
+    if (venueId !== existing.venueId) {
+      return reply.code(403).send({
+        success: false,
+        error: "Forbidden"
+      });
+    }
+
+    const nextRole = body?.role;
+    const updated = await prisma.adminMember.update({
+      where: { id: memberId },
+      data: {
+        name: toStringValue(body?.name, existing.name),
+        email: toStringValue(body?.email, existing.email).toLowerCase(),
+        role: isAdminMemberRole(nextRole) ? nextRole : existing.role,
+        active: typeof body?.active === "boolean" ? body.active : existing.active,
+        venueId:
+          body?.venueId === undefined ? existing.venueId : body.venueId === null ? null : body.venueId
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: updated.id,
+        venueId: updated.venueId,
+        name: updated.name,
+        email: updated.email,
+        role: updated.role,
+        active: updated.active
+      }
+    };
+  });
+
+  app.post("/v1/admin/menu/categories", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const body = request.body as {
+      venueId?: string;
+      name?: string;
+      emoji?: string;
+      order?: number;
+    };
+    const venueId = resolveVenueScope(session, body?.venueId);
+    const name = toStringValue(body?.name);
+
+    if (!venueId || !name) {
+      return reply.code(400).send({
+        success: false,
+        error: "venueId and name are required"
+      });
+    }
+
+    const category = await prisma.menuCategory.create({
+      data: {
+        venueId,
+        name,
+        emoji: toStringValue(body?.emoji, "•") || "•",
+        order: toNumberValue(body?.order, 0)
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: category.id,
+        venueId: category.venueId,
+        name: category.name,
+        emoji: category.emoji,
+        order: category.order
+      }
+    };
+  });
+
+  app.post("/v1/admin/menu/items", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const body = request.body as {
+      venueId?: string;
+      categoryId?: string;
+      name?: string;
+      description?: string;
+      price?: number | string;
+      etaMinutes?: number | string;
+      media?: Array<{ type?: string; src?: string; alt?: string; order?: number | string }>;
+    };
+
+    const venueId = resolveVenueScope(session, body?.venueId);
+    const categoryId = toStringValue(body?.categoryId);
+    const name = toStringValue(body?.name);
+    const description = toStringValue(body?.description);
+    const price = toNumberValue(body?.price, 0);
+    const etaMinutes = toNumberValue(body?.etaMinutes, 0);
+
+    if (!venueId || !categoryId || !name || !description || price <= 0) {
+      return reply.code(400).send({
+        success: false,
+        error: "venueId, categoryId, name, description and price are required"
+      });
+    }
+
+    const item = await prisma.menuItem.create({
+      data: {
+        venueId,
+        categoryId,
+        name,
+        description,
+        price: new Prisma.Decimal(price),
+        etaMinutes: Math.max(0, Math.round(etaMinutes))
+      }
+    });
+
+    if (body?.media?.length) {
+      await prisma.menuItemMedia.createMany({
+        data: body.media
+          .filter((media) => toStringValue(media?.src) && toStringValue(media?.type))
+          .map((media, index) => ({
+            menuItemId: item.id,
+            type: toStringValue(media.type),
+            src: toStringValue(media.src),
+            alt: toStringValue(media.alt, ""),
+            order: toNumberValue(media.order, index)
+          }))
+      });
+    }
+
+    return {
+      success: true,
+      data: {
+        id: item.id,
+        venueId: item.venueId,
+        categoryId: item.categoryId,
+        name: item.name,
+        description: item.description,
+        price: toMoney(item.price),
+        etaMinutes: item.etaMinutes
+      }
+    };
+  });
+
+  app.patch("/v1/admin/menu/items/:itemId", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { itemId } = request.params as { itemId: string };
+    const body = request.body as {
+      name?: string;
+      description?: string;
+      price?: number | string;
+      etaMinutes?: number | string;
+      active?: boolean;
+      categoryId?: string;
+    };
+
+    const existing = await prisma.menuItem.findUnique({ where: { id: itemId } });
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Menu item not found" });
+    }
+
+    const venueId = resolveVenueScope(session, existing.venueId);
+    if (venueId !== existing.venueId) {
+      return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    const updated = await prisma.menuItem.update({
+      where: { id: itemId },
+      data: {
+        name: toStringValue(body?.name, existing.name),
+        description: toStringValue(body?.description, existing.description),
+        price: body?.price !== undefined ? new Prisma.Decimal(toNumberValue(body.price, toNumber(existing.price))) : existing.price,
+        etaMinutes: body?.etaMinutes !== undefined ? Math.max(0, Math.round(toNumberValue(body.etaMinutes, existing.etaMinutes))) : existing.etaMinutes,
+        active: typeof body?.active === "boolean" ? body.active : existing.active,
+        categoryId: toStringValue(body?.categoryId, existing.categoryId)
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: updated.id,
+        name: updated.name,
+        price: toMoney(updated.price),
+        etaMinutes: updated.etaMinutes,
+        active: updated.active
+      }
+    };
+  });
+
+  app.post("/v1/admin/areas", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const body = request.body as {
+      venueId?: string;
+      name?: string;
+      order?: number | string;
+    };
+
+    const venueId = resolveVenueScope(session, body?.venueId);
+    const name = toStringValue(body?.name);
+
+    if (!venueId || !name) {
+      return reply.code(400).send({ success: false, error: "venueId and name are required" });
+    }
+
+    const area = await prisma.area.create({
+      data: {
+        venueId,
+        name,
+        order: toNumberValue(body?.order, 0)
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: area.id,
+        venueId: area.venueId,
+        name: area.name,
+        order: area.order
+      }
+    };
+  });
+
+  app.post("/v1/admin/tables", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const body = request.body as {
+      venueId?: string;
+      areaId?: string | null;
+      label?: string;
+      code?: string;
+      active?: boolean;
+    };
+
+    const venueId = resolveVenueScope(session, body?.venueId);
+    const label = toStringValue(body?.label);
+    const code = toStringValue(body?.code, generateTableCode(label || "mesa"));
+
+    if (!venueId || !label) {
+      return reply.code(400).send({ success: false, error: "venueId and label are required" });
+    }
+
+    const table = await prisma.table.create({
+      data: {
+        venueId,
+        areaId: body?.areaId ?? null,
+        label,
+        code,
+        active: typeof body?.active === "boolean" ? body.active : true
+      }
+    });
+
+    await prisma.qRCode.create({
+      data: {
+        tableId: table.id,
+        value: table.code
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: table.id,
+        venueId: table.venueId,
+        areaId: table.areaId,
+        label: table.label,
+        code: table.code,
+        active: table.active
+      }
     };
   });
 }

@@ -1,13 +1,22 @@
 import Link from "next/link";
+import { botanaBrand, getBotanaItemVisual } from "@menus/shared";
 import { getAdminOverview, getQrLookup, getVenueMenu } from "../../lib/api";
 
-const venueId = "venue_sunset_kitchen";
-const code = "qr-sunset-12";
+const venueId = botanaBrand.venueId;
+const code = botanaBrand.qrCode;
 
 export default async function AdminPage() {
   const overview = await getAdminOverview(venueId).catch(() => null);
   const menu = await getVenueMenu(venueId, "popular").catch(() => null);
   const qr = await getQrLookup(code).catch(() => null);
+  const displayMenuItems = menu?.items.map((item) => {
+    const visual = getBotanaItemVisual(item.name);
+
+    return {
+      ...item,
+      name: visual.name
+    };
+  });
 
   const metrics = overview
     ? [
@@ -19,19 +28,19 @@ export default async function AdminPage() {
       ]
     : [];
 
-  const highlights = menu
+  const highlights = displayMenuItems
     ? [
-        { label: "Plato más pedido", value: menu.items[0]?.name ?? "Sin datos" },
-        { label: "Plato con menos salida", value: menu.items.at(-1)?.name ?? "Sin datos" },
-        { label: "Top likes", value: menu.items[0]?.name ?? "Sin datos" }
+        { label: "Plato más pedido", value: displayMenuItems[0]?.name ?? "Sin datos" },
+        { label: "Plato con menos salida", value: displayMenuItems.at(-1)?.name ?? "Sin datos" },
+        { label: "Top likes", value: displayMenuItems[0]?.name ?? "Sin datos" }
       ]
     : [];
 
   const recentOrders = overview
     ? [
-        { table: qr?.table.label ?? "Mesa 12", item: menu?.items[0]?.name ?? "Pasta Trufada", qty: 2 },
-        { table: "Mesa 07", item: "Smash Burger", qty: 1 },
-        { table: "Mesa 04", item: "Mojito de Mango", qty: 3 }
+        { table: qr?.table.label ?? "Mesa 12", item: displayMenuItems?.[0]?.name ?? "Empanada de Queso Fundido", qty: 2 },
+        { table: "Mesa 07", item: "Empanada Criolla de Pollo", qty: 1 },
+        { table: "Mesa 04", item: "Batida de Mango Botana", qty: 3 }
       ]
     : [];
 
@@ -40,7 +49,7 @@ export default async function AdminPage() {
       <section className="admin-hero">
         <div>
           <p className="eyebrow">Panel restaurante</p>
-          <h1>Control operativo en tiempo real</h1>
+          <h1>{botanaBrand.venueName}</h1>
           <p className="lede">
             Mesas, pedidos, cocina, meseros y métricas básicas en una vista limpia y rápida.
           </p>

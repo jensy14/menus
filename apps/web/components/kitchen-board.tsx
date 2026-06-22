@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getBotanaItemVisual } from "@menus/shared";
 import {
   getKitchenBoard,
   updateOrderStatus,
@@ -158,6 +159,17 @@ export function KitchenBoard({ venueId, initialBoard }: KitchenBoardProps) {
     );
   }
 
+  const displayBoard = {
+    ...board,
+    orders: board.orders.map((order) => ({
+      ...order,
+      items: order.items.map((item) => ({
+        ...item,
+        name: getBotanaItemVisual(item.name).name
+      }))
+    }))
+  };
+
   return (
     <section className="kitchen-shell">
       <div className="kitchen-head">
@@ -202,7 +214,9 @@ export function KitchenBoard({ venueId, initialBoard }: KitchenBoardProps) {
 
       <section className="kitchen-grid">
         {orderBuckets.map((bucket) => {
-          const orders = board.orders.filter((order) => matchesBucket(bucket.statuses, order.status));
+          const orders = displayBoard.orders.filter((order) =>
+            matchesBucket(bucket.statuses, order.status)
+          );
 
           return (
             <article key={bucket.title} className="kitchen-column">

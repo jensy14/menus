@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type VenueKind } from "../src/generated/prisma/client";
 import { demoCategories, demoMenuItems } from "@menus/shared/prototype";
+import { botanaBrand } from "@menus/shared";
 
 const connectionString =
   process.env.DATABASE_URL ?? "postgresql://menus:menus@localhost:5432/menus?schema=public";
@@ -11,11 +12,11 @@ const prisma = new PrismaClient({
 
 async function main() {
   const tenant = await prisma.tenant.upsert({
-    where: { slug: "sunset-group" },
+    where: { slug: "botana-group" },
     update: {},
     create: {
-      name: "Sunset Group",
-      slug: "sunset-group"
+      name: "Botana Group",
+      slug: "botana-group"
     }
   });
 
@@ -26,8 +27,8 @@ async function main() {
       id: "venue_sunset_kitchen",
       tenantId: tenant.id,
       kind: "restaurant" satisfies VenueKind,
-      name: "Sunset Kitchen",
-      city: "Santo Domingo"
+      name: botanaBrand.venueName,
+      city: botanaBrand.city
     }
   });
 
@@ -38,8 +39,8 @@ async function main() {
       id: "venue_sunset_foodpark",
       tenantId: tenant.id,
       kind: "foodpark" satisfies VenueKind,
-      name: "Sunset Food Park",
-      city: "Santo Domingo"
+      name: "Botana Food Park",
+      city: botanaBrand.city
     }
   });
 
@@ -114,7 +115,7 @@ async function main() {
   });
 
   const categoryIds: Record<string, string> = {};
-  for (const category of demoCategories) {
+  for (const [index, category] of demoCategories.entries()) {
     const created = await prisma.menuCategory.upsert({
       where: {
         venueId_name: {
@@ -130,7 +131,7 @@ async function main() {
         venueId: restaurant.id,
         name: category.name,
         emoji: category.emoji,
-        order: demoCategories.indexOf(category)
+        order: index
       }
     });
 
@@ -140,10 +141,10 @@ async function main() {
   const itemIds: Record<string, string> = {};
   for (const item of demoMenuItems) {
     const category =
-      item.name === "Pasta Trufada"
-        ? categoryIds.cat_pastas
-        : item.name === "Smash Burger"
-          ? categoryIds.cat_starters
+      item.id === "item_queso_fundido"
+        ? categoryIds.cat_classics
+        : item.id === "item_pollo_criollo"
+          ? categoryIds.cat_filled
           : categoryIds.cat_drinks;
 
     const created = await prisma.menuItem.upsert({
@@ -193,7 +194,7 @@ async function main() {
       }
     });
 
-    if (item.name === "Smash Burger") {
+    if (item.id === "item_pollo_criollo") {
       await prisma.menuItemAllergen.createMany({
         data: [
           {
@@ -248,15 +249,15 @@ async function main() {
     data: [
       {
         cartId: cart.id,
-        menuItemId: itemIds.item_truffle_pasta,
+        menuItemId: itemIds.item_queso_fundido,
         quantity: 2,
-        unitPrice: 18
+        unitPrice: 8.5
       },
       {
         cartId: cart.id,
-        menuItemId: itemIds.item_mango_mojito,
+        menuItemId: itemIds.item_batida_mango,
         quantity: 1,
-        unitPrice: 9
+        unitPrice: 5.5
       }
     ]
   });
@@ -288,17 +289,17 @@ async function main() {
     data: [
       {
         orderId: order.id,
-        menuItemId: itemIds.item_truffle_pasta,
+        menuItemId: itemIds.item_queso_fundido,
         quantity: 2,
-        unitPrice: 18,
-        titleSnapshot: "Pasta Trufada"
+        unitPrice: 8.5,
+        titleSnapshot: "Empanada de Queso Fundido"
       },
       {
         orderId: order.id,
-        menuItemId: itemIds.item_mango_mojito,
+        menuItemId: itemIds.item_batida_mango,
         quantity: 1,
-        unitPrice: 9,
-        titleSnapshot: "Mojito de Mango"
+        unitPrice: 5.5,
+        titleSnapshot: "Batida de Mango Botana"
       }
     ]
   });
@@ -323,14 +324,14 @@ async function main() {
   await prisma.itemLike.create({
     data: {
       sessionId: session.id,
-      menuItemId: itemIds.item_truffle_pasta
+      menuItemId: itemIds.item_queso_fundido
     }
   });
 
   await prisma.itemLike.create({
     data: {
       sessionId: session.id,
-      menuItemId: itemIds.item_mango_mojito
+      menuItemId: itemIds.item_batida_mango
     }
   });
 

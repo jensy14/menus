@@ -1,54 +1,53 @@
 import type { MenuCategory, MenuItem, Venue } from "./index";
+import { botanaBrand, botanaCategoryVisuals, botanaItemVisuals } from "./botana";
 
 export const demoVenue: Venue = {
-  id: "venue_sunset_kitchen",
-  name: "Sunset Kitchen",
-  kind: "restaurant",
-  city: "Santo Domingo"
+  id: botanaBrand.venueId,
+  name: botanaBrand.venueName,
+  kind: botanaBrand.venueKind,
+  city: botanaBrand.city
 };
 
 export const demoCategories: MenuCategory[] = [
-  { id: "cat_starters", name: "Entradas", emoji: "🥗" },
-  { id: "cat_pastas", name: "Pastas", emoji: "🍝" },
-  { id: "cat_pizza", name: "Pizza", emoji: "🍕" },
-  { id: "cat_drinks", name: "Bebidas", emoji: "🥤" },
-  { id: "cat_desserts", name: "Postres", emoji: "🍰" }
+  { id: "cat_classics", name: botanaCategoryVisuals[0].name, emoji: botanaCategoryVisuals[0].emoji },
+  { id: "cat_filled", name: botanaCategoryVisuals[1].name, emoji: botanaCategoryVisuals[1].emoji },
+  { id: "cat_specials", name: botanaCategoryVisuals[2].name, emoji: botanaCategoryVisuals[2].emoji },
+  { id: "cat_drinks", name: botanaCategoryVisuals[3].name, emoji: botanaCategoryVisuals[3].emoji },
+  { id: "cat_sweets", name: botanaCategoryVisuals[4].name, emoji: botanaCategoryVisuals[4].emoji }
 ];
 
 export const demoMenuItems: MenuItem[] = [
   {
-    id: "item_truffle_pasta",
-    name: "Pasta Trufada",
-    description: "Pasta fresca, mantequilla, crema ligera y láminas de trufa.",
-    price: 18,
-    likes: 128,
-    etaMinutes: 14,
+    id: "item_queso_fundido",
+    name: botanaItemVisuals["Pasta Trufada"].name,
+    description: botanaItemVisuals["Pasta Trufada"].description,
+    price: botanaItemVisuals["Pasta Trufada"].price,
+    likes: botanaItemVisuals["Pasta Trufada"].likes,
+    etaMinutes: botanaItemVisuals["Pasta Trufada"].etaMinutes,
     media: [
-      { type: "image", src: "/demo/pasta-1.jpg", alt: "Pasta trufada" },
-      { type: "image", src: "/demo/pasta-2.jpg", alt: "Detalle de pasta trufada" }
+      ...botanaItemVisuals["Pasta Trufada"].media
     ]
   },
   {
-    id: "item_smash_burger",
-    name: "Smash Burger",
-    description: "Doble carne, queso cheddar, pan brioche y salsa de la casa.",
-    price: 15,
-    likes: 94,
-    etaMinutes: 11,
+    id: "item_pollo_criollo",
+    name: botanaItemVisuals["Smash Burger"].name,
+    description: botanaItemVisuals["Smash Burger"].description,
+    price: botanaItemVisuals["Smash Burger"].price,
+    likes: botanaItemVisuals["Smash Burger"].likes,
+    etaMinutes: botanaItemVisuals["Smash Burger"].etaMinutes,
     media: [
-      { type: "image", src: "/demo/burger-1.jpg", alt: "Smash burger" }
+      ...botanaItemVisuals["Smash Burger"].media
     ]
   },
   {
-    id: "item_mango_mojito",
-    name: "Mojito de Mango",
-    description: "Menta fresca, ron blanco, mango natural y hielo picado.",
-    price: 9,
-    likes: 71,
-    etaMinutes: 4,
+    id: "item_batida_mango",
+    name: botanaItemVisuals["Mango Mojito"].name,
+    description: botanaItemVisuals["Mango Mojito"].description,
+    price: botanaItemVisuals["Mango Mojito"].price,
+    likes: botanaItemVisuals["Mango Mojito"].likes,
+    etaMinutes: botanaItemVisuals["Mango Mojito"].etaMinutes,
     media: [
-      { type: "video", src: "/demo/mojito.mp4", alt: "Mojito de mango" }
+      ...botanaItemVisuals["Mango Mojito"].media
     ]
   }
 ];
-

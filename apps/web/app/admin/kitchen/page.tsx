@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { botanaBrand } from "@menus/shared";
 import { KitchenBoard } from "../../../components/kitchen-board";
 import { getKitchenBoard } from "../../../lib/api";
 
-const venueId = "venue_sunset_kitchen";
+const venueId = botanaBrand.venueId;
 
 export default async function KitchenPage() {
   const initialBoard = await getKitchenBoard(venueId).catch(() => null);

@@ -4,10 +4,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./prototype": "./src/prototype.ts"
+    "./prototype": "./src/prototype.ts",
+    "./botana": "./src/botana.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"
   }
 }
-

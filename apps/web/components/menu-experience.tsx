@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import {
+  botanaBrand,
+  getBotanaCategoryVisual,
+  getBotanaItemVisual
+} from "@menus/shared";
+import {
   addCartItem,
   createGuestSession,
   getVenueMenu,
@@ -44,14 +49,43 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   );
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
-  const [activeCategory, setActiveCategory] = useState(
-    initialMenu.categories[0]?.id ?? "all"
-  );
+  const [activeCategory, setActiveCategory] = useState(initialMenu.categories[0]?.id ?? "all");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [notice, setNotice] = useState<NoticeState>({ tone: "idle", text: "" });
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const isBotanaDemo = venue.id === botanaBrand.venueId;
+  const displayVenueName = isBotanaDemo ? botanaBrand.venueName : venue.name;
+  const displayVenueKind = venue.kind === "foodpark" ? "Food park" : "Restaurante";
+
+  const displayCategories = menu.categories.map((category, index) => {
+    const visual = isBotanaDemo ? getBotanaCategoryVisual(category.name, index) : null;
+
+    return {
+      ...category,
+      displayName: visual?.name ?? category.name,
+      displayEmoji: visual?.emoji ?? category.emoji,
+      displayBadge: visual?.badge ?? category.name
+    };
+  });
+
+  const displayItems = menu.items.map((item) => {
+    const visual = isBotanaDemo ? getBotanaItemVisual(item.name) : null;
+
+    return {
+      ...item,
+      displayName: visual?.name ?? item.name,
+      displayDescription: visual?.description ?? item.description,
+      displayPrice: visual?.price ?? item.price,
+      displayLikes: item.likes,
+      displayEtaMinutes: visual?.etaMinutes ?? item.etaMinutes,
+      displayMedia: visual?.media.length ? visual.media : item.media,
+      displayBadge: visual?.badge ?? (item.media.length > 1 ? "Carrusel" : item.media[0]?.type ?? "image")
+    };
+  });
+
+  const displayItemById = new Map(displayItems.map((item) => [item.id, item] as const));
 
   useEffect(() => {
     const storageKey = `menus-session:${code}`;
@@ -104,15 +138,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
 
   const cartItems = cart.reduce((count, item) => count + item.quantity, 0);
   const cartTotal = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
-  const estimatedMinutes =
-    cart.length === 0
-      ? 0
-      : Math.max(...cart.map((item) => item.etaMinutes));
-
-  const visibleItems =
-    activeCategory === "all"
-      ? menu.items
-      : menu.items.filter((item) => item.categoryId === activeCategory);
+  const estimatedMinutes = cart.length === 0 ? 0 : Math.max(...cart.map((item) => item.etaMinutes));
 
   async function refreshMenu(nextSort: "latest" | "popular") {
     if (nextSort === sort) {
@@ -151,14 +177,18 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     try {
       const response = await addCartItem(sessionId, itemId, 1);
       setCart(
-        response.items.map((item: CartItemResponse) => ({
-          id: item.id,
-          menuItemId: item.menuItemId,
-          name: item.name,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          etaMinutes: item.etaMinutes
-        }))
+        response.items.map((item: CartItemResponse) => {
+          const presentation = displayItemById.get(item.menuItemId);
+
+          return {
+            id: item.id,
+            menuItemId: item.menuItemId,
+            name: presentation?.displayName ?? item.name,
+            quantity: item.quantity,
+            unitPrice: presentation?.displayPrice ?? item.unitPrice,
+            etaMinutes: presentation?.displayEtaMinutes ?? item.etaMinutes
+          };
+        })
       );
       setNotice({
         tone: "success",
@@ -215,10 +245,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       await requestWaiter(sessionId, type);
       setNotice({
         tone: "success",
-        text:
-          type === "call_waiter"
-            ? "El mesero fue notificado."
-            : "La cuenta fue solicitada."
+        text: type === "call_waiter" ? "El mesero fue notificado." : "La cuenta fue solicitada."
       });
     } catch (error) {
       setNotice({
@@ -266,7 +293,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       try {
         await navigator.share({
           title: itemName,
-          text: `Mira este plato de ${venue.name}`,
+          text: `Mira este plato de ${displayVenueName}`,
           url: link
         });
         return;
@@ -286,29 +313,41 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     <main className="menu-shell">
       <section className="menu-hero">
         <div className="menu-hero-copy">
-          <p className="eyebrow">Mesa {table.label}</p>
-          <h1>{venue.name}</h1>
+          <div className="menu-brand-row">
+            <img className="menu-brand-logo" src={botanaBrand.assets.mark} alt="Botana" />
+            <div>
+              <p className="eyebrow">Mesa {table.label}</p>
+              <h1>{displayVenueName}</h1>
+            </div>
+          </div>
           <p className="lede">
-            Escanea, pide sin esperar y descubre platos con una experiencia social, rápida y
-            directa.
+            Empanadas artesanales, pedido social y servicio directo desde la mesa, con estética
+            tipo Instagram.
           </p>
           <div className="menu-hero-actions">
             <Link className="primary" href="/menu/qr-sunset-12">
-              Ver demo
+              Ver carta Botana
             </Link>
             <button className="secondary" onClick={() => handleWaiterRequest("call_waiter")}>
               Llamar mesero
             </button>
+            <button className="ghost" onClick={() => handleWaiterRequest("request_bill")}>
+              Solicitar cuenta
+            </button>
           </div>
         </div>
         <div className="menu-meta-card">
+          <div className="menu-meta-brand">
+            <img src={botanaBrand.assets.logo} alt="Botana" />
+          </div>
           <span className="menu-meta-label">Estado</span>
           <strong>{sessionReady ? "Sesión lista" : "Preparando sesión..."}</strong>
           <span className="menu-meta-line">
             {table.area ? `${table.area} · ` : ""}
-            {venue.kind === "foodpark" ? "Food park" : "Restaurante"}
+            {displayVenueKind}
           </span>
           <span className="menu-meta-line">ETA carrito: {estimatedMinutes || 0} min</span>
+          <span className="menu-meta-line">Sucursal demo: {displayVenueName}</span>
         </div>
       </section>
 
@@ -335,68 +374,107 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       </section>
 
       <section className="stories stories-wide">
-        {menu.categories.map((category) => (
+        {displayCategories.map((category) => (
           <button
             key={category.id}
             className={activeCategory === category.id ? "story story-active" : "story"}
             onClick={() => setActiveCategory(category.id)}
           >
-            <span className="story-emoji">{category.emoji || "•"}</span>
-            <span>{category.name}</span>
+            <span className="story-emoji">{category.displayEmoji || "•"}</span>
+            <span>{category.displayName}</span>
+            <small>{category.displayBadge}</small>
           </button>
         ))}
       </section>
 
       <section className="menu-layout">
         <div className="feed feed-menu">
-          {visibleItems.map((item) => (
-            <article key={item.id} className="post post-menu">
-              <div className="post-media">
-                <div className="media-badge">
-                  {item.media.length > 1 ? "Carrusel" : item.media[0]?.type ?? "image"}
-                </div>
-                <div className="media-strip" aria-label={`${item.name} media`}>
-                  {item.media.map((media, index) => (
-                    <div key={`${item.id}-${index}`} className="media-frame media-frame-mini">
-                      <div className="media-placeholder">
-                        <span>{media.type.toUpperCase()}</span>
-                        <span>{media.alt}</span>
+          {displayItems
+            .filter((item) => (activeCategory === "all" ? true : item.categoryId === activeCategory))
+            .map((item) => (
+              <article key={item.id} className="post post-menu">
+                {(() => {
+                  const primaryMedia = item.displayMedia[0];
+
+                  return (
+                    <>
+                      <div className="post-media">
+                        <div className="media-badge">{item.displayBadge}</div>
+                        <div
+                          className="media-frame media-frame-main"
+                          aria-label={`${item.displayName} media`}
+                        >
+                          {primaryMedia && primaryMedia.type === "video" ? (
+                            <video className="media-image" controls playsInline preload="metadata">
+                              <source src={primaryMedia.src} />
+                            </video>
+                          ) : (
+                            <img
+                              className="media-image"
+                              src={primaryMedia?.src ?? ""}
+                              alt={primaryMedia?.alt ?? item.displayName}
+                              loading="eager"
+                            />
+                          )}
+                        </div>
+                        {item.displayMedia.length > 1 ? (
+                          <div className="media-strip" aria-label={`${item.displayName} galería`}>
+                            {item.displayMedia.slice(1).map((media, index) => (
+                              <div key={`${item.id}-${index}`} className="media-frame media-frame-mini">
+                                {media.type === "video" ? (
+                                  <video className="media-image" controls playsInline preload="metadata">
+                                    <source src={media.src} />
+                                  </video>
+                                ) : (
+                                  <img
+                                    className="media-image"
+                                    src={media.src}
+                                    alt={media.alt}
+                                    loading="lazy"
+                                  />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="post-body">
-                <div className="post-head">
-                  <div>
-                    <h2>{item.name}</h2>
-                    <p className="post-subtitle">{item.description}</p>
-                  </div>
-                  <strong>${item.price.toFixed(2)}</strong>
-                </div>
-                <div className="post-actions">
-                  <button
-                    className="primary small"
-                    onClick={() => handleAddItem(item.id)}
-                    disabled={pendingItemId === item.id}
-                  >
-                    {pendingItemId === item.id ? "Agregando..." : "Agregar"}
-                  </button>
-                  <button className="ghost small" onClick={() => handleShare(item.id, item.name)}>
-                    Compartir
-                  </button>
-                  <button className="ghost small" onClick={() => handleLike(item.id)}>
-                    Like
-                  </button>
-                </div>
-                <div className="post-meta">
-                  <span>♥ {item.likes}</span>
-                  <span>Pedidos {item.ordersCount}</span>
-                  <span>ETA {item.etaMinutes} min</span>
-                </div>
-              </div>
-            </article>
-          ))}
+                      <div className="post-body">
+                        <div className="post-head">
+                          <div>
+                            <h2>{item.displayName}</h2>
+                            <p className="post-subtitle">{item.displayDescription}</p>
+                          </div>
+                          <strong>${item.displayPrice.toFixed(2)}</strong>
+                        </div>
+                        <div className="post-actions">
+                          <button
+                            className="primary small"
+                            onClick={() => handleAddItem(item.id)}
+                            disabled={pendingItemId === item.id}
+                          >
+                            {pendingItemId === item.id ? "Agregando..." : "Agregar"}
+                          </button>
+                          <button
+                            className="ghost small"
+                            onClick={() => handleShare(item.id, item.displayName)}
+                          >
+                            Compartir
+                          </button>
+                          <button className="ghost small" onClick={() => handleLike(item.id)}>
+                            Like
+                          </button>
+                        </div>
+                        <div className="post-meta">
+                          <span>♥ {item.displayLikes}</span>
+                          <span>Pedidos {item.ordersCount}</span>
+                          <span>ETA {item.displayEtaMinutes} min</span>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
+              </article>
+            ))}
         </div>
 
         <aside className="cart cart-sticky">

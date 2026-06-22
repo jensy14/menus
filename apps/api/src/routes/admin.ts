@@ -75,6 +75,17 @@ function generateTableCode(label: string) {
   return `qr-${slug || "table"}-${crypto.randomUUID().slice(0, 6)}`;
 }
 
+function generateSlug(name: string) {
+  const slug = name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return slug || `tenant-${crypto.randomUUID().slice(0, 6)}`;
+}
+
 const adminMemberRoles = [
   "super_admin",
   "owner",
@@ -89,6 +100,23 @@ type AdminMemberRole = (typeof adminMemberRoles)[number];
 
 function isAdminMemberRole(value: unknown): value is AdminMemberRole {
   return typeof value === "string" && adminMemberRoles.includes(value as AdminMemberRole);
+}
+
+async function requireSuperAdminSession(request: Parameters<typeof requireAdminSession>[0], reply: Parameters<typeof requireAdminSession>[1]) {
+  const session = await requireAdminSession(request, reply);
+  if (!session) {
+    return null;
+  }
+
+  if (session.role !== "super_admin") {
+    await reply.code(403).send({
+      success: false,
+      error: "Forbidden"
+    });
+    return null;
+  }
+
+  return session;
 }
 
 export async function registerAdminRoutes(app: FastifyInstance) {
@@ -171,6 +199,216 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         averagePrepMinutes,
         likesCount,
         openWaiterRequests
+      }
+    };
+  });
+
+  app.get("/v1/admin/platform", async (request, reply) => {
+    const session = await requireSuperAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const [tenants, venues, subscriptions] = await Promise.all([
+      prisma.tenant.findMany({
+        orderBy: [{ createdAt: "asc" }],
+        include: {
+          venues: {
+            orderBy: [{ createdAt: "asc" }]
+          },
+          subscriptions: {
+            orderBy: [{ createdAt: "desc" }]
+          }
+        }
+      }),
+      prisma.venue.findMany({
+        orderBy: [{ createdAt: "asc" }],
+        include: {
+          tenant: true,
+          parent: true,
+          _count: {
+            select: {
+              areas: true,
+              tables: true,
+              menuItems: true,
+              orders: true,
+              teamMembers: true
+            }
+          }
+        }
+      }),
+      prisma.subscription.findMany({
+        orderBy: [{ createdAt: "desc" }],
+        include: {
+          tenant: true
+        }
+      })
+    ]);
+
+    return {
+      success: true,
+      data: {
+        metrics: {
+          tenantsCount: tenants.length,
+          venuesCount: venues.length,
+          restaurantsCount: venues.filter((venue) => venue.kind === "restaurant").length,
+          foodparksCount: venues.filter((venue) => venue.kind === "foodpark").length,
+          activeSubscriptionsCount: subscriptions.filter((subscription) => subscription.status === "active").length
+        },
+        tenants: tenants.map((tenant) => ({
+          id: tenant.id,
+          name: tenant.name,
+          slug: tenant.slug,
+          venuesCount: tenant.venues.length,
+          subscriptionsCount: tenant.subscriptions.length
+        })),
+        venues: venues.map((venue) => ({
+          id: venue.id,
+          tenantId: venue.tenantId,
+          tenantName: venue.tenant.name,
+          parentId: venue.parentId,
+          parentName: venue.parent?.name ?? null,
+          kind: venue.kind,
+          name: venue.name,
+          city: venue.city,
+          areasCount: venue._count.areas,
+          tablesCount: venue._count.tables,
+          menuItemsCount: venue._count.menuItems,
+          teamMembersCount: venue._count.teamMembers
+        })),
+        subscriptions: subscriptions.map((subscription) => ({
+          id: subscription.id,
+          tenantId: subscription.tenantId,
+          tenantName: subscription.tenant.name,
+          plan: subscription.plan,
+          status: subscription.status,
+          startsAt: subscription.startsAt,
+          endsAt: subscription.endsAt
+        }))
+      }
+    };
+  });
+
+  app.post("/v1/admin/platform/tenants", async (request, reply) => {
+    const session = await requireSuperAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const body = request.body as {
+      name?: string;
+      slug?: string;
+    };
+
+    const name = toStringValue(body?.name);
+    const slug = toStringValue(body?.slug, generateSlug(name));
+
+    if (!name) {
+      return reply.code(400).send({ success: false, error: "name is required" });
+    }
+
+    const tenant = await prisma.tenant.create({
+      data: {
+        name,
+        slug
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: tenant.id,
+        name: tenant.name,
+        slug: tenant.slug
+      }
+    };
+  });
+
+  app.post("/v1/admin/platform/venues", async (request, reply) => {
+    const session = await requireSuperAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const body = request.body as {
+      tenantId?: string;
+      parentId?: string | null;
+      kind?: string;
+      name?: string;
+      city?: string;
+    };
+
+    const tenantId = toStringValue(body?.tenantId);
+    const kind = body?.kind === "foodpark" ? "foodpark" : body?.kind === "restaurant" ? "restaurant" : null;
+    const name = toStringValue(body?.name);
+    const city = typeof body?.city === "string" && body.city.trim().length > 0 ? body.city.trim() : null;
+
+    if (!tenantId || !kind || !name) {
+      return reply.code(400).send({ success: false, error: "tenantId, kind and name are required" });
+    }
+
+    const venue = await prisma.venue.create({
+      data: {
+        tenantId,
+        parentId: body?.parentId ?? null,
+        kind,
+        name,
+        city
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: venue.id,
+        tenantId: venue.tenantId,
+        parentId: venue.parentId,
+        kind: venue.kind,
+        name: venue.name,
+        city: venue.city
+      }
+    };
+  });
+
+  app.post("/v1/admin/platform/subscriptions", async (request, reply) => {
+    const session = await requireSuperAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const body = request.body as {
+      tenantId?: string;
+      plan?: string;
+      status?: string;
+      startsAt?: string | null;
+      endsAt?: string | null;
+    };
+
+    const tenantId = toStringValue(body?.tenantId);
+    const plan = toStringValue(body?.plan);
+    const status = toStringValue(body?.status, "active");
+
+    if (!tenantId || !plan) {
+      return reply.code(400).send({ success: false, error: "tenantId and plan are required" });
+    }
+
+    const subscription = await prisma.subscription.create({
+      data: {
+        tenantId,
+        plan,
+        status,
+        startsAt: body?.startsAt ? new Date(body.startsAt) : null,
+        endsAt: body?.endsAt ? new Date(body.endsAt) : null
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: subscription.id,
+        tenantId: subscription.tenantId,
+        plan: subscription.plan,
+        status: subscription.status
       }
     };
   });

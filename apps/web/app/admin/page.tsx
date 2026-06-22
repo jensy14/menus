@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { botanaBrand } from "@menus/shared";
-import { AdminConsole } from "../../components/admin-console";
+import { AdminDashboard } from "../../components/admin-dashboard";
+import { AdminShell } from "../../components/admin-shell";
 import {
   getAdminAreas,
   getAdminMenu,
@@ -9,16 +10,15 @@ import {
   getAdminTeam,
   getKitchenBoard
 } from "../../lib/api";
-import { getAdminCookieHeader, getAdminSession } from "../../lib/admin-session";
+import { getAdminContext } from "../../lib/admin-context";
 
 export default async function AdminPage() {
-  const session = await getAdminSession();
-  if (!session) {
+  const context = await getAdminContext();
+  if (!context) {
     redirect("/login");
   }
 
-  const venueId = session.role === "owner" ? session.venueId ?? botanaBrand.venueId : botanaBrand.venueId;
-  const cookieHeader = await getAdminCookieHeader();
+  const { session, venueId, cookieHeader } = context;
 
   const [overview, menu, areas, tables, kitchen, team] = await Promise.all([
     getAdminOverview(venueId, { cookie: cookieHeader }).catch(() => null),
@@ -30,16 +30,15 @@ export default async function AdminPage() {
   ]);
 
   return (
-    <AdminConsole
+    <AdminShell
       session={session}
       restaurantName="Menus · Botana"
-      venueId={venueId}
-      overview={overview}
-      menu={menu}
-      areas={areas}
-      tables={tables}
-      kitchen={kitchen}
-      team={team}
-    />
+      activeSection="overview"
+      eyebrow="Console / Plataforma"
+      title="Administración profesional"
+      subtitle="Botana es el restaurante dentro de Menus. Cada módulo ahora vive en su propia vista."
+    >
+      <AdminDashboard overview={overview} menu={menu} areas={areas} tables={tables} kitchen={kitchen} team={team} />
+    </AdminShell>
   );
 }

@@ -4,7 +4,7 @@ export const API_BASE_URL = isServer
   ? process.env.BACKEND_API_URL ??
     (process.env.NODE_ENV === "production"
       ? "http://5.161.245.224:4000"
-      : "http://localhost:4000")
+      : "http://localhost:3000/api/backend")
   : process.env.NEXT_PUBLIC_API_URL ?? "/api/backend";
 
 type ApiEnvelope<T> = {
@@ -181,9 +181,53 @@ export type AdminOverviewResponse = {
   openWaiterRequests: number;
 };
 
+export type AdminPlatformResponse = {
+  metrics: {
+    tenantsCount: number;
+    venuesCount: number;
+    restaurantsCount: number;
+    foodparksCount: number;
+    activeSubscriptionsCount: number;
+  };
+  tenants: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    venuesCount: number;
+    subscriptionsCount: number;
+  }>;
+  venues: Array<{
+    id: string;
+    tenantId: string;
+    tenantName: string;
+    parentId: string | null;
+    parentName: string | null;
+    kind: "restaurant" | "foodpark";
+    name: string;
+    city: string | null;
+    areasCount: number;
+    tablesCount: number;
+    menuItemsCount: number;
+    teamMembersCount: number;
+  }>;
+  subscriptions: Array<{
+    id: string;
+    tenantId: string;
+    tenantName: string;
+    plan: string;
+    status: string;
+    startsAt: string | null;
+    endsAt: string | null;
+  }>;
+};
+
 export async function getAdminOverview(venueId?: string, headers?: HeadersInit) {
   const suffix = venueId ? `?venueId=${encodeURIComponent(venueId)}` : "";
   return request<AdminOverviewResponse>(`/v1/admin/overview${suffix}`, undefined, headers);
+}
+
+export async function getAdminPlatform(headers?: HeadersInit) {
+  return request<AdminPlatformResponse>("/v1/admin/platform", undefined, headers);
 }
 
 export type AdminMenuCategory = {
@@ -369,6 +413,48 @@ export async function updateAdminTeamMember(
     `/v1/admin/team/${encodeURIComponent(memberId)}`,
     {
       method: "PATCH",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function createAdminTenant(
+  body: { name: string; slug?: string },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; name: string; slug: string }>(
+    "/v1/admin/platform/tenants",
+    {
+      method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function createAdminVenue(
+  body: { tenantId: string; parentId?: string | null; kind: "restaurant" | "foodpark"; name: string; city?: string | null },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; tenantId: string; parentId: string | null; kind: "restaurant" | "foodpark"; name: string; city: string | null }>(
+    "/v1/admin/platform/venues",
+    {
+      method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function createAdminSubscription(
+  body: { tenantId: string; plan: string; status?: string; startsAt?: string | null; endsAt?: string | null },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; tenantId: string; plan: string; status: string }>(
+    "/v1/admin/platform/subscriptions",
+    {
+      method: "POST",
       body: JSON.stringify(body)
     },
     headers

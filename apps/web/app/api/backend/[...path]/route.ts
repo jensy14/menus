@@ -2,9 +2,7 @@ import { NextRequest } from "next/server";
 
 const backendBaseUrl =
   process.env.BACKEND_API_URL ??
-  (process.env.NODE_ENV === "production"
-    ? "http://5.161.245.224:4000"
-    : "http://localhost:4000");
+  "http://5.161.245.224:4000";
 
 type RouteContext = {
   params: Promise<{ path?: string[] }> | { path?: string[] };

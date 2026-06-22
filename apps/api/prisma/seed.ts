@@ -96,6 +96,34 @@ async function main() {
     });
   }
 
+  const subscriptionPlan = "starter";
+  const subscription = await prisma.subscription.findFirst({
+    where: {
+      tenantId: tenant.id,
+      plan: subscriptionPlan
+    }
+  });
+
+  if (subscription) {
+    await prisma.subscription.update({
+      where: { id: subscription.id },
+      data: {
+        status: "active",
+        startsAt: new Date(),
+        endsAt: null
+      }
+    });
+  } else {
+    await prisma.subscription.create({
+      data: {
+        tenantId: tenant.id,
+        plan: subscriptionPlan,
+        status: "active",
+        startsAt: new Date()
+      }
+    });
+  }
+
   const terrace = await prisma.area.upsert({
     where: {
       id: "area_terrace"

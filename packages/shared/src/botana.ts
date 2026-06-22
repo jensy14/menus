@@ -131,6 +131,28 @@ export const botanaItemVisuals: Record<string, SourcePresentation> = {
       }
     ]
   }
+  ,
+  "Mojito de Mango": {
+    name: "Batida de Mango Botana",
+    description:
+      "Mango natural, hielo picado y un final cremoso para refrescar el pedido.",
+    price: 5.5,
+    likes: 98,
+    etaMinutes: 4,
+    badge: "Para refrescar",
+    media: [
+      {
+        type: "image",
+        src: botanaBrand.assets.delivery,
+        alt: "Botana delivery"
+      },
+      {
+        type: "image",
+        src: botanaBrand.assets.phone,
+        alt: "Pedido social Botana"
+      }
+    ]
+  }
 } as const;
 
 export function getBotanaCategoryVisual(sourceName: string, fallbackIndex: number) {

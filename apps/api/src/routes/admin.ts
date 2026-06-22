@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
+import { requireAdminSession, resolveVenueScope } from "../lib/admin-auth.js";
 import { toMoney, toNumber } from "../lib/serialize.js";
 
 const orderStatusOrder = {
@@ -43,8 +44,13 @@ function normalizeStatus(status: string) {
 }
 
 export async function registerAdminRoutes(app: FastifyInstance) {
-  app.get("/v1/admin/overview", async (request) => {
-    const venueId = (request.query as { venueId?: string }).venueId;
+  app.get("/v1/admin/overview", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const venueId = resolveVenueScope(session, (request.query as { venueId?: string }).venueId);
     const whereVenue = venueId ? { venueId } : {};
     const whereOrders = venueId ? { venueId } : {};
     const waiterWhere = venueId ? { table: { venueId } } : {};
@@ -80,7 +86,9 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           }
         }
       }),
-      prisma.itemLike.count(),
+      prisma.itemLike.count({
+        where: venueId ? { menuItem: { venueId } } : {}
+      }),
       prisma.waiterRequest.count({
         where: {
           status: {
@@ -119,8 +127,13 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get("/v1/admin/kitchen", async (request) => {
-    const venueId = (request.query as { venueId?: string }).venueId;
+  app.get("/v1/admin/kitchen", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const venueId = resolveVenueScope(session, (request.query as { venueId?: string }).venueId);
     const whereOrders = venueId ? { venueId } : {};
     const waiterWhere = venueId ? { table: { venueId } } : {};
 
@@ -229,6 +242,11 @@ export async function registerAdminRoutes(app: FastifyInstance) {
   });
 
   app.patch("/v1/admin/orders/:orderId/status", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
     const { orderId } = request.params as { orderId: string };
     const body = request.body as { status?: keyof typeof orderStatusOrder };
 
@@ -250,6 +268,14 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       });
     }
 
+    const venueId = resolveVenueScope(session, order.venueId);
+    if (venueId !== order.venueId) {
+      return reply.code(403).send({
+        success: false,
+        error: "Forbidden"
+      });
+    }
+
     const updated = await prisma.order.update({
       where: { id: orderId },
       data: {
@@ -267,6 +293,11 @@ export async function registerAdminRoutes(app: FastifyInstance) {
   });
 
   app.patch("/v1/admin/waiter-requests/:requestId/status", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
     const { requestId } = request.params as { requestId: string };
     const body = request.body as { status?: "open" | "in_progress" | "closed" };
 
@@ -288,6 +319,20 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       });
     }
 
+    const requestVenueId = await prisma.table
+      .findUnique({
+        where: { id: waiterRequest.tableId },
+        select: { venueId: true }
+      })
+      .then((table) => table?.venueId ?? null);
+
+    if (resolveVenueScope(session, requestVenueId ?? undefined) !== requestVenueId) {
+      return reply.code(403).send({
+        success: false,
+        error: "Forbidden"
+      });
+    }
+
     const updated = await prisma.waiterRequest.update({
       where: { id: requestId },
       data: {
@@ -304,8 +349,13 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get("/v1/admin/orders", async (request) => {
-    const venueId = (request.query as { venueId?: string }).venueId;
+  app.get("/v1/admin/orders", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const venueId = resolveVenueScope(session, (request.query as { venueId?: string }).venueId);
 
     const orders = await prisma.order.findMany({
       where: venueId ? { venueId } : undefined,
@@ -341,8 +391,13 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get("/v1/admin/tables", async (request) => {
-    const venueId = (request.query as { venueId?: string }).venueId;
+  app.get("/v1/admin/tables", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const venueId = resolveVenueScope(session, (request.query as { venueId?: string }).venueId);
 
     const tables = await prisma.table.findMany({
       where: venueId ? { venueId } : undefined,
@@ -373,8 +428,13 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get("/v1/admin/menu", async (request) => {
-    const venueId = (request.query as { venueId?: string }).venueId;
+  app.get("/v1/admin/menu", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const venueId = resolveVenueScope(session, (request.query as { venueId?: string }).venueId);
 
     const categories = await prisma.menuCategory.findMany({
       where: venueId ? { venueId } : undefined,

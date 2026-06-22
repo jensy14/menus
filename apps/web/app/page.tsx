@@ -30,6 +30,9 @@ export default function HomePage() {
               Abrir menú
             </Link>
             <button className="secondary">Descargar app</button>
+            <Link className="ghost" href="/login">
+              Entrar al panel
+            </Link>
           </div>
         </div>
         <div className="qr-card hero-card">
@@ -44,7 +47,7 @@ export default function HomePage() {
             <img src={botanaBrand.assets.order} alt="" />
           </div>
           <span className="qr-foot">Escanea y pide sin esperar</span>
-          <Link className="ghost" href="/admin">
+          <Link className="ghost" href="/login">
             Ir al panel
           </Link>
         </div>

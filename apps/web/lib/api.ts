@@ -101,11 +101,12 @@ export type SessionResponse = {
   code: string;
 };
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, headers?: HeadersInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...(headers ?? {}),
       ...(init?.headers ?? {})
     },
     cache: "no-store"
@@ -180,9 +181,9 @@ type AdminOverviewResponse = {
   openWaiterRequests: number;
 };
 
-export async function getAdminOverview(venueId?: string) {
+export async function getAdminOverview(venueId?: string, headers?: HeadersInit) {
   const suffix = venueId ? `?venueId=${encodeURIComponent(venueId)}` : "";
-  return request<AdminOverviewResponse>(`/v1/admin/overview${suffix}`);
+  return request<AdminOverviewResponse>(`/v1/admin/overview${suffix}`, undefined, headers);
 }
 
 export type KitchenOrder = {
@@ -221,9 +222,9 @@ export type KitchenBoardResponse = {
   waiterRequests: KitchenWaiterRequest[];
 };
 
-export async function getKitchenBoard(venueId?: string) {
+export async function getKitchenBoard(venueId?: string, headers?: HeadersInit) {
   const suffix = venueId ? `?venueId=${encodeURIComponent(venueId)}` : "";
-  return request<KitchenBoardResponse>(`/v1/admin/kitchen${suffix}`);
+  return request<KitchenBoardResponse>(`/v1/admin/kitchen${suffix}`, undefined, headers);
 }
 
 export async function updateOrderStatus(

@@ -12,6 +12,7 @@ import {
 type AdminMenuPanelProps = {
   venueId: string;
   menu: AdminMenuCategory[];
+  currentUserName: string;
 };
 
 const pageSizes = [10, 25, 50, 100];
@@ -54,9 +55,14 @@ type MenuItemDraft = {
   description: string;
   price: string;
   etaMinutes: string;
-  mediaType: string;
-  mediaSrc: string;
-  mediaAlt: string;
+  mediaType: "image" | "video";
+  media: Array<{
+    id: string;
+    type: "image" | "video";
+    src: string;
+    alt: string;
+    fileName: string;
+  }>;
   active: boolean;
 };
 
@@ -69,15 +75,31 @@ type CategoryDraft = {
 
 function createItemDraft(item?: AdminMenuCategory["items"][number], categoryId?: string): MenuItemDraft {
   if (item) {
+    const media = item.media ?? [];
     return {
       categoryId: item.categoryId,
       name: item.name,
       description: item.description,
       price: item.price.toFixed(2),
       etaMinutes: String(item.etaMinutes),
-      mediaType: "image",
-      mediaSrc: "/botana/empanadas-queso.webp",
-      mediaAlt: "Foto del plato",
+      mediaType: media.some((entry) => entry.type === "video") ? "video" : "image",
+      media: media.length
+        ? media.map((entry) => ({
+            id: `${entry.type}-${entry.order}-${entry.src}`,
+            type: entry.type === "video" ? "video" : "image",
+            src: entry.src,
+            alt: entry.alt,
+            fileName: entry.src.split("/").pop() ?? "media"
+          }))
+        : [
+            {
+              id: "cover",
+              type: "image",
+              src: "/botana/empanadas-queso.webp",
+              alt: "Foto del plato",
+              fileName: "empanadas-queso.webp"
+            }
+          ],
       active: item.active
     };
   }
@@ -89,10 +111,30 @@ function createItemDraft(item?: AdminMenuCategory["items"][number], categoryId?:
     price: "8.50",
     etaMinutes: "10",
     mediaType: "image",
-    mediaSrc: "/botana/empanadas-queso.webp",
-    mediaAlt: "Foto del plato",
+    media: [
+      {
+        id: "cover",
+        type: "image",
+        src: "/botana/empanadas-queso.webp",
+        alt: "Foto del plato",
+        fileName: "empanadas-queso.webp"
+      }
+    ],
     active: true
   };
+}
+
+function makeMediaId(prefix: string) {
+  return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+async function fileToDataUrl(file: File) {
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("No se pudo leer el archivo"));
+    reader.readAsDataURL(file);
+  });
 }
 
 function createCategoryDraft(category?: AdminMenuCategory): CategoryDraft {
@@ -113,7 +155,7 @@ function createCategoryDraft(category?: AdminMenuCategory): CategoryDraft {
   };
 }
 
-export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
+export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPanelProps) {
   const categories = menu ?? [];
   const items = useMemo(
     () =>
@@ -275,15 +317,12 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
             description: itemDraft.description,
             price: Number(itemDraft.price),
             etaMinutes: Number(itemDraft.etaMinutes),
-            media: itemDraft.mediaSrc
-              ? [
-                  {
-                    type: itemDraft.mediaType,
-                    src: itemDraft.mediaSrc,
-                    alt: itemDraft.mediaAlt
-                  }
-                ]
-              : undefined
+            media: itemDraft.media.map((entry, index) => ({
+              type: entry.type,
+              src: entry.src,
+              alt: entry.alt,
+              order: index
+            }))
           }),
         "Plato creado"
       );
@@ -303,10 +342,67 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
           price: Number(itemDraft.price),
           etaMinutes: Number(itemDraft.etaMinutes),
           active: itemDraft.active,
-          categoryId: itemDraft.categoryId
+          categoryId: itemDraft.categoryId,
+          media: itemDraft.media.map((entry, index) => ({
+            type: entry.type,
+            src: entry.src,
+            alt: entry.alt,
+            order: index
+          }))
         }),
       "Plato actualizado"
     );
+  }
+
+  async function handleMediaSelection(files: FileList | null, mode: "image" | "video") {
+    if (!files || files.length === 0) {
+      return;
+    }
+
+    const nextMedia = await Promise.all(
+      Array.from(files).map(async (file) => ({
+        id: makeMediaId(mode),
+        type: mode,
+        src: await fileToDataUrl(file),
+        alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
+        fileName: file.name
+      }))
+    );
+
+    setItemDraft((current) => ({
+      ...current,
+      media: [...current.media, ...nextMedia],
+      mediaType: mode
+    }));
+    setItemEditing(true);
+  }
+
+  function removeMedia(mediaId: string) {
+    setItemDraft((current) => ({
+      ...current,
+      media: current.media.filter((entry) => entry.id !== mediaId)
+    }));
+    setItemEditing(true);
+  }
+
+  function reorderMedia(mediaId: string, direction: "up" | "down") {
+    setItemDraft((current) => {
+      const index = current.media.findIndex((entry) => entry.id === mediaId);
+      if (index < 0) {
+        return current;
+      }
+
+      const nextIndex = direction === "up" ? index - 1 : index + 1;
+      if (nextIndex < 0 || nextIndex >= current.media.length) {
+        return current;
+      }
+
+      const media = [...current.media];
+      const [moved] = media.splice(index, 1);
+      media.splice(nextIndex, 0, moved);
+      return { ...current, media };
+    });
+    setItemEditing(true);
   }
 
   async function saveCategory() {
@@ -348,6 +444,8 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
     likes: items.reduce((sum, item) => sum + item.likes, 0),
     activeItems: items.filter((item) => item.active).length
   };
+  const itemCreatedAt = selectedItem?.createdAt ?? selectedItem?.updatedAt ?? new Date().toISOString();
+  const itemUpdatedAt = selectedItem?.updatedAt ?? selectedItem?.createdAt ?? itemCreatedAt;
 
   return (
     <div className="admin-content">
@@ -630,19 +728,6 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
                       >
                         Cerrar
                       </button>
-                      <button
-                        className="admin-fab admin-fab-inline"
-                        type="button"
-                        onClick={() => {
-                          setItemMode("create");
-                          setItemDraft(createItemDraft(undefined, categories[0]?.id));
-                          setSelectedItemId(null);
-                          setItemEditing(true);
-                        }}
-                      >
-                        <span>+</span>
-                        Nuevo plato
-                      </button>
                     </div>
                   </div>
 
@@ -650,26 +735,28 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
                 <>
                   <div className="admin-detail-hero">
                     <div className="admin-avatar admin-avatar-large">{getInitials(itemDraft.name || selectedItem?.name || "P")}</div>
-                    <div>
-                      <strong>{itemDraft.name || selectedItem?.name || "Nuevo plato"}</strong>
-                      <p>{itemDraft.categoryId ? categories.find((category) => category.id === itemDraft.categoryId)?.name : "Sin categoría"}</p>
-                      <p>{selectedItem ? `Creado ${formatDateTime(selectedItem.createdAt)}` : "Borrador nuevo"}</p>
-                    </div>
+                      <div>
+                        <strong>{itemDraft.name || selectedItem?.name || "Nuevo plato"}</strong>
+                        <p>{itemDraft.categoryId ? categories.find((category) => category.id === itemDraft.categoryId)?.name : "Sin categoría"}</p>
+                        <p>{selectedItem ? `Creado ${formatDateTime(itemCreatedAt)}` : "Borrador nuevo"}</p>
+                      </div>
                     <div className="admin-detail-actions">
                       {!itemEditing ? (
                         <>
                           <button className="admin-button admin-button-secondary" type="button" onClick={() => setItemEditing(true)}>
-                            Editar
+                            Guardar
                           </button>
                           <button
-                            className="admin-button admin-button-ghost"
+                            className="admin-button admin-button-danger-icon"
                             type="button"
+                            aria-label={selectedItem?.active ? "Anular" : "Activar"}
+                            title={selectedItem?.active ? "Anular" : "Activar"}
                             onClick={() => {
                               setItemDraft((current) => ({ ...current, active: !selectedItem?.active }));
                               setItemEditing(true);
                             }}
                           >
-                            {selectedItem?.active ? "Anular" : "Activar"}
+                            <span aria-hidden="true">🗑</span>
                           </button>
                         </>
                       ) : (
@@ -797,15 +884,111 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
                         </select>
                       </label>
 
-                      <label className="admin-field">
-                        <span>Media principal</span>
-                        <input
-                          className="admin-input"
-                          value={itemDraft.mediaSrc}
-                          onChange={(event) => setItemDraft((current) => ({ ...current, mediaSrc: event.target.value }))}
-                          disabled={!itemEditing}
-                        />
-                      </label>
+                      <div className="admin-media-manager">
+                        <div className="admin-card-head">
+                          <div>
+                            <p className="admin-section-kicker">Media</p>
+                            <h4>Fotos, carrusel y video</h4>
+                          </div>
+                        </div>
+
+                        <div className="admin-media-uploader">
+                          <label className="admin-field">
+                            <span>Subir fotos o carrusel</span>
+                            <input
+                              className="admin-input"
+                              type="file"
+                              accept="image/*"
+                              multiple
+                              disabled={!itemEditing}
+                              onChange={(event) => {
+                                void handleMediaSelection(event.target.files, "image");
+                                event.currentTarget.value = "";
+                              }}
+                            />
+                          </label>
+
+                          <label className="admin-field">
+                            <span>Subir video</span>
+                            <input
+                              className="admin-input"
+                              type="file"
+                              accept="video/*"
+                              disabled={!itemEditing}
+                              onChange={(event) => {
+                                void handleMediaSelection(event.target.files, "video");
+                                event.currentTarget.value = "";
+                              }}
+                            />
+                          </label>
+                        </div>
+
+                        <div className="admin-media-gallery">
+                          {itemDraft.media.length === 0 ? (
+                            <div className="admin-empty-inline">Sube fotos o video para construir el detalle del plato.</div>
+                          ) : (
+                            itemDraft.media.map((media, index) => (
+                              <article key={media.id} className="admin-media-card">
+                                <div className="admin-media-preview">
+                                  {media.type === "video" ? (
+                                    <video controls src={media.src} />
+                                  ) : (
+                                    <img src={media.src} alt={media.alt} />
+                                  )}
+                                </div>
+                                <div className="admin-media-copy">
+                                  <strong>{media.fileName}</strong>
+                                  <p>{media.type === "video" ? "Video principal" : index === 0 ? "Foto principal" : "Foto del carrusel"}</p>
+                                  <input
+                                    className="admin-input"
+                                    value={media.alt}
+                                    onChange={(event) =>
+                                      setItemDraft((current) => ({
+                                        ...current,
+                                        media: current.media.map((entry) =>
+                                          entry.id === media.id ? { ...entry, alt: event.target.value } : entry
+                                        )
+                                      }))
+                                    }
+                                    placeholder="Texto alternativo"
+                                    disabled={!itemEditing}
+                                  />
+                                </div>
+
+                                {itemEditing ? (
+                                  <div className="admin-media-actions">
+                                    <button
+                                      className="admin-button admin-button-secondary admin-button-small"
+                                      type="button"
+                                      onClick={() => reorderMedia(media.id, "up")}
+                                      disabled={index === 0}
+                                    >
+                                      ↑
+                                    </button>
+                                    <button
+                                      className="admin-button admin-button-secondary admin-button-small"
+                                      type="button"
+                                      onClick={() => reorderMedia(media.id, "down")}
+                                      disabled={index === itemDraft.media.length - 1}
+                                    >
+                                      ↓
+                                    </button>
+                                    <button
+                                      className="admin-button admin-button-danger-icon admin-button-small"
+                                      type="button"
+                                      aria-label="Eliminar media"
+                                      title="Eliminar media"
+                                      onClick={() => removeMedia(media.id)}
+                                    >
+                                      <span aria-hidden="true">🗑</span>
+                                    </button>
+                                  </div>
+                                ) : null}
+                              </article>
+                            ))
+                          )}
+                        </div>
+                      </div>
                     </section>
                   </div>
 
@@ -817,14 +1000,26 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
                       </div>
                     </div>
                     <div className="admin-timeline">
-                      <article>
-                        <strong>Creado</strong>
-                        <p>{selectedItem ? formatDateTime(selectedItem.createdAt) : "Pendiente"}</p>
-                      </article>
-                      <article>
-                        <strong>Actualizado</strong>
-                        <p>{selectedItem ? formatDateTime(selectedItem.updatedAt) : "Pendiente"}</p>
-                      </article>
+                      {[
+                        {
+                          label: "Actualizado",
+                          timestamp: itemUpdatedAt,
+                          user: currentUserName
+                        },
+                        {
+                          label: "Creado",
+                          timestamp: itemCreatedAt,
+                          user: currentUserName
+                        }
+                      ]
+                        .sort((left, right) => new Date(right.timestamp ?? 0).getTime() - new Date(left.timestamp ?? 0).getTime())
+                        .map((entry) => (
+                          <article key={`${entry.label}-${entry.timestamp ?? "na"}`}>
+                            <strong>{entry.label}</strong>
+                            <p>{entry.timestamp ? formatDateTime(entry.timestamp) : "Pendiente"}</p>
+                            <span>{entry.user}</span>
+                          </article>
+                        ))}
                     </div>
                   </section>
                 </>
@@ -1040,17 +1235,19 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
                       {!categoryEditing ? (
                         <>
                           <button className="admin-button admin-button-secondary" type="button" onClick={() => setCategoryEditing(true)}>
-                            Editar
+                            Guardar
                           </button>
                           <button
-                            className="admin-button admin-button-ghost"
+                            className="admin-button admin-button-danger-icon"
                             type="button"
+                            aria-label={selectedCategory?.active ? "Anular" : "Activar"}
+                            title={selectedCategory?.active ? "Anular" : "Activar"}
                             onClick={() => {
                               setCategoryDraft((current) => ({ ...current, active: !selectedCategory?.active }));
                               setCategoryEditing(true);
                             }}
                           >
-                            {selectedCategory?.active ? "Anular" : "Activar"}
+                            <span aria-hidden="true">🗑</span>
                           </button>
                         </>
                       ) : (

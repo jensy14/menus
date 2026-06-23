@@ -939,6 +939,9 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         items: {
           orderBy: [{ createdAt: "desc" }],
           include: {
+            media: {
+              orderBy: { order: "asc" }
+            },
             _count: {
               select: {
                 likes: true,
@@ -970,6 +973,12 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           active: item.active,
           description: item.description,
           etaMinutes: item.etaMinutes,
+          media: item.media.map((media) => ({
+            type: media.type,
+            src: media.src,
+            alt: media.alt ?? "",
+            order: media.order
+          })),
           createdAt: item.createdAt.toISOString(),
           updatedAt: item.updatedAt.toISOString()
         }))
@@ -1321,6 +1330,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       etaMinutes?: number | string;
       active?: boolean;
       categoryId?: string;
+      media?: Array<{ type?: string; src?: string; alt?: string; order?: number | string }>;
     };
 
     const existing = await prisma.menuItem.findUnique({ where: { id: itemId } });
@@ -1344,6 +1354,21 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         categoryId: toStringValue(body?.categoryId, existing.categoryId)
       }
     });
+
+    if (body?.media) {
+      await prisma.menuItemMedia.deleteMany({ where: { menuItemId: itemId } });
+      await prisma.menuItemMedia.createMany({
+        data: body.media
+          .filter((media) => toStringValue(media?.src) && toStringValue(media?.type))
+          .map((media, index) => ({
+            menuItemId: itemId,
+            type: toStringValue(media.type),
+            src: toStringValue(media.src),
+            alt: toStringValue(media.alt, ""),
+            order: toNumberValue(media.order, index)
+          }))
+      });
+    }
 
     return {
       success: true,

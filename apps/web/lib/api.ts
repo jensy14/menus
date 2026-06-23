@@ -254,6 +254,12 @@ export type AdminMenuCategory = {
     active: boolean;
     description: string;
     etaMinutes: number;
+    media: Array<{
+      type: string;
+      src: string;
+      alt: string;
+      order: number;
+    }>;
     createdAt: string;
     updatedAt: string;
   }>;
@@ -317,7 +323,7 @@ export async function createAdminMenuItem(
   },
   headers?: HeadersInit
 ) {
-  return request<{ id: string; venueId: string; categoryId: string; name: string; description: string; price: number; etaMinutes: number }>(
+  return request<{ id: string; venueId: string; categoryId: string; name: string; description: string; price: number; etaMinutes: number; active: boolean }>(
     "/v1/admin/menu/items",
     {
       method: "POST",
@@ -336,6 +342,7 @@ export async function updateAdminMenuItem(
     etaMinutes?: number;
     active?: boolean;
     categoryId?: string;
+    media?: Array<{ type: string; src: string; alt: string; order?: number }>;
   },
   headers?: HeadersInit
 ) {

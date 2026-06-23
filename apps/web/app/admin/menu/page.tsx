@@ -22,7 +22,7 @@ export default async function AdminMenuPage() {
       title="Menú y catálogo"
       subtitle="Categorías, platos, media y estados de publicación en una vista dedicada."
     >
-      <AdminMenuPanel venueId={venueId} menu={menu ?? []} />
+      <AdminMenuPanel venueId={venueId} menu={menu ?? []} currentUserName={session.name} />
     </AdminShell>
   );
 }

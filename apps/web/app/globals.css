@@ -1565,6 +1565,12 @@ h1 {
   border-color: rgba(255, 255, 255, 0.1);
 }
 
+.admin-button-danger-icon {
+  color: #dc2626;
+  background: #fef2f2;
+  border-color: rgba(220, 38, 38, 0.18);
+}
+
 .admin-button-small {
   min-height: 36px;
   padding: 0 12px;
@@ -2125,6 +2131,74 @@ h1 {
   box-shadow: 0 28px 90px rgba(15, 23, 42, 0.32);
 }
 
+.admin-media-manager {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.admin-media-uploader {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-media-gallery {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-media-card {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px;
+  border-radius: 18px;
+  background: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.admin-media-preview {
+  width: 120px;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #e2e8f0;
+}
+
+.admin-media-preview img,
+.admin-media-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.admin-media-copy {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-media-copy strong {
+  color: #0f172a;
+}
+
+.admin-media-copy p {
+  color: #64748b;
+}
+
+.admin-media-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .admin-detail-summary {
   margin: 0;
   display: grid;
@@ -2166,6 +2240,14 @@ h1 {
 .admin-timeline p {
   margin-top: 4px;
   color: #64748b;
+}
+
+.admin-timeline span {
+  display: block;
+  margin-top: 4px;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.88rem;
 }
 
 .admin-list-item.is-selected {
@@ -2445,6 +2527,16 @@ h1 {
 
   .admin-detail-hero {
     grid-template-columns: 1fr;
+  }
+
+  .admin-media-uploader,
+  .admin-media-card {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-media-preview {
+    width: 100%;
+    height: 220px;
   }
 
   .admin-fab {

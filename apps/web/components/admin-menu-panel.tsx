@@ -132,6 +132,8 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
   const [toast, setToast] = useState("Gestiona categorías, platos y estados.");
   const [saving, setSaving] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"items" | "categories">("items");
+  const [itemDialogOpen, setItemDialogOpen] = useState(false);
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [itemSearch, setItemSearch] = useState("");
   const [itemCategoryFilter, setItemCategoryFilter] = useState<"all" | string>("all");
   const [itemStatusFilter, setItemStatusFilter] = useState<"all" | "active" | "inactive">("all");
@@ -361,18 +363,51 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
             <button
               className={`admin-button ${activeTab === "items" ? "admin-button-primary" : "admin-button-secondary"}`}
               type="button"
-              onClick={() => setActiveTab("items")}
+              onClick={() => {
+                setActiveTab("items");
+                setItemDialogOpen(false);
+                setCategoryDialogOpen(false);
+              }}
             >
               Platos
             </button>
             <button
               className={`admin-button ${activeTab === "categories" ? "admin-button-primary" : "admin-button-secondary"}`}
               type="button"
-              onClick={() => setActiveTab("categories")}
+              onClick={() => {
+                setActiveTab("categories");
+                setItemDialogOpen(false);
+                setCategoryDialogOpen(false);
+              }}
             >
               Categorías
             </button>
           </div>
+
+          <button
+            className="admin-fab"
+            type="button"
+            onClick={() => {
+              if (activeTab === "items") {
+                setItemMode("create");
+                setItemDraft(createItemDraft(undefined, categories[0]?.id));
+                setSelectedItemId(null);
+                setItemEditing(true);
+                setItemDialogOpen(true);
+                setCategoryDialogOpen(false);
+              } else {
+                setCategoryMode("create");
+                setCategoryDraft(createCategoryDraft(undefined));
+                setSelectedCategoryId(null);
+                setCategoryEditing(true);
+                setCategoryDialogOpen(true);
+                setItemDialogOpen(false);
+              }
+            }}
+          >
+            <span>+</span>
+            {activeTab === "items" ? "Nuevo plato" : "Nueva categoría"}
+          </button>
         </div>
 
         <div className="admin-summary-grid admin-summary-grid-tight">
@@ -395,7 +430,7 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
         </div>
       </section>
 
-      <section className="admin-crud-grid">
+      <section className="admin-crud-grid admin-crud-grid-single">
         {activeTab === "items" ? (
           <>
             <article className="admin-crud-card">
@@ -482,6 +517,7 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
                             setSelectedItemId(item.id);
                             setItemDraft(createItemDraft(item, item.categoryId));
                             setItemEditing(false);
+                            setItemDialogOpen(true);
                           }}
                           onKeyDown={(event) => {
                             if (event.key === "Enter" || event.key === " ") {
@@ -491,6 +527,7 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
                               setSelectedItemId(item.id);
                               setItemDraft(createItemDraft(item, item.categoryId));
                               setItemEditing(false);
+                              setItemDialogOpen(true);
                             }
                           }}
                         >
@@ -565,29 +602,51 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
               </div>
             </article>
 
-            <article className="admin-crud-detail">
-              <div className="admin-card-head">
-                <div>
-                  <p className="admin-section-kicker">{itemMode === "create" ? "Nuevo plato" : "Detalle"}</p>
-                  <h3>{itemMode === "create" ? "Crear plato" : selectedItem?.name ?? "Selecciona un plato"}</h3>
-                  <p className="admin-paragraph">Las acciones viven aquí, no en la tabla.</p>
-                </div>
-                <button
-                  className="admin-fab admin-fab-inline"
-                  type="button"
-                  onClick={() => {
-                    setItemMode("create");
-                    setItemDraft(createItemDraft(undefined, categories[0]?.id));
-                    setSelectedItemId(null);
-                    setItemEditing(true);
-                  }}
+            {itemDialogOpen ? (
+              <div className="admin-modal-backdrop" role="presentation" onClick={() => setItemDialogOpen(false)}>
+                <article
+                  className="admin-modal"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="menu-item-modal-title"
+                  onClick={(event) => event.stopPropagation()}
                 >
-                  <span>+</span>
-                  Nuevo plato
-                </button>
-              </div>
+                  <div className="admin-card-head">
+                    <div>
+                      <p className="admin-section-kicker">{itemMode === "create" ? "Nuevo plato" : "Detalle"}</p>
+                      <h3 id="menu-item-modal-title">
+                        {itemMode === "create" ? "Crear plato" : selectedItem?.name ?? "Selecciona un plato"}
+                      </h3>
+                      <p className="admin-paragraph">Las acciones viven aquí, no en la tabla.</p>
+                    </div>
+                    <div className="admin-detail-actions">
+                      <button
+                        className="admin-button admin-button-secondary"
+                        type="button"
+                        onClick={() => {
+                          setItemDialogOpen(false);
+                          setItemEditing(false);
+                        }}
+                      >
+                        Cerrar
+                      </button>
+                      <button
+                        className="admin-fab admin-fab-inline"
+                        type="button"
+                        onClick={() => {
+                          setItemMode("create");
+                          setItemDraft(createItemDraft(undefined, categories[0]?.id));
+                          setSelectedItemId(null);
+                          setItemEditing(true);
+                        }}
+                      >
+                        <span>+</span>
+                        Nuevo plato
+                      </button>
+                    </div>
+                  </div>
 
-              {selectedItem || itemMode === "create" ? (
+                  {selectedItem || itemMode === "create" ? (
                 <>
                   <div className="admin-detail-hero">
                     <div className="admin-avatar admin-avatar-large">{getInitials(itemDraft.name || selectedItem?.name || "P")}</div>
@@ -772,7 +831,9 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
               ) : (
                 <div className="admin-empty-inline">Selecciona un plato o crea uno nuevo.</div>
               )}
-            </article>
+                </article>
+              </div>
+            ) : null}
           </>
         ) : (
           <>
@@ -839,6 +900,7 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
                             setSelectedCategoryId(category.id);
                             setCategoryDraft(createCategoryDraft(category));
                             setCategoryEditing(false);
+                            setCategoryDialogOpen(true);
                           }}
                           onKeyDown={(event) => {
                             if (event.key === "Enter" || event.key === " ") {
@@ -847,6 +909,7 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
                               setSelectedCategoryId(category.id);
                               setCategoryDraft(createCategoryDraft(category));
                               setCategoryEditing(false);
+                              setCategoryDialogOpen(true);
                             }
                           }}
                         >
@@ -920,29 +983,51 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
               </div>
             </article>
 
-            <article className="admin-crud-detail">
-              <div className="admin-card-head">
-                <div>
-                  <p className="admin-section-kicker">{categoryMode === "create" ? "Nueva categoría" : "Detalle"}</p>
-                  <h3>{categoryMode === "create" ? "Crear categoría" : selectedCategory?.name ?? "Selecciona una categoría"}</h3>
-                  <p className="admin-paragraph">Gestiona la estructura visual del menú desde aquí.</p>
-                </div>
-                <button
-                  className="admin-fab admin-fab-inline"
-                  type="button"
-                  onClick={() => {
-                    setCategoryMode("create");
-                    setCategoryDraft(createCategoryDraft(undefined));
-                    setSelectedCategoryId(null);
-                    setCategoryEditing(true);
-                  }}
+            {categoryDialogOpen ? (
+              <div className="admin-modal-backdrop" role="presentation" onClick={() => setCategoryDialogOpen(false)}>
+                <article
+                  className="admin-modal"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="menu-category-modal-title"
+                  onClick={(event) => event.stopPropagation()}
                 >
-                  <span>+</span>
-                  Nueva categoría
-                </button>
-              </div>
+                  <div className="admin-card-head">
+                    <div>
+                      <p className="admin-section-kicker">{categoryMode === "create" ? "Nueva categoría" : "Detalle"}</p>
+                      <h3 id="menu-category-modal-title">
+                        {categoryMode === "create" ? "Crear categoría" : selectedCategory?.name ?? "Selecciona una categoría"}
+                      </h3>
+                      <p className="admin-paragraph">Gestiona la estructura visual del menú desde aquí.</p>
+                    </div>
+                    <div className="admin-detail-actions">
+                      <button
+                        className="admin-button admin-button-secondary"
+                        type="button"
+                        onClick={() => {
+                          setCategoryDialogOpen(false);
+                          setCategoryEditing(false);
+                        }}
+                      >
+                        Cerrar
+                      </button>
+                      <button
+                        className="admin-fab admin-fab-inline"
+                        type="button"
+                        onClick={() => {
+                          setCategoryMode("create");
+                          setCategoryDraft(createCategoryDraft(undefined));
+                          setSelectedCategoryId(null);
+                          setCategoryEditing(true);
+                        }}
+                      >
+                        <span>+</span>
+                        Nueva categoría
+                      </button>
+                    </div>
+                  </div>
 
-              {selectedCategory || categoryMode === "create" ? (
+                  {selectedCategory || categoryMode === "create" ? (
                 <>
                   <div className="admin-detail-hero">
                     <div className="admin-avatar admin-avatar-large">{getInitials(categoryDraft.name || selectedCategory?.name || "C")}</div>
@@ -1106,7 +1191,9 @@ export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
               ) : (
                 <div className="admin-empty-inline">Selecciona una categoría o crea una nueva.</div>
               )}
-            </article>
+                </article>
+              </div>
+            ) : null}
           </>
         )}
       </section>

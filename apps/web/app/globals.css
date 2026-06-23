@@ -1903,6 +1903,10 @@ h1 {
   align-items: start;
 }
 
+.admin-crud-grid-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .admin-crud-card,
 .admin-crud-detail {
   padding: 20px;
@@ -2097,6 +2101,28 @@ h1 {
   border-radius: 20px;
   background: #fff;
   border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(14px);
+}
+
+.admin-modal {
+  width: min(1040px, 100%);
+  max-height: min(90vh, 980px);
+  overflow: auto;
+  padding: 22px;
+  border-radius: 28px;
+  background: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.66);
+  box-shadow: 0 28px 90px rgba(15, 23, 42, 0.32);
 }
 
 .admin-detail-summary {

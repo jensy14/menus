@@ -39,7 +39,8 @@ async function proxyRequest(request: NextRequest, context: RouteContext) {
   };
 
   if (request.method !== "GET" && request.method !== "HEAD") {
-    init.body = await request.text();
+    init.body = request.body;
+    (init as RequestInit & { duplex?: "half" }).duplex = "half";
   }
 
   const response = await fetch(targetUrl, init);

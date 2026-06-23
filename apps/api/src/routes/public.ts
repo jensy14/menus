@@ -2,10 +2,19 @@ import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { toMoney, toNumber } from "../lib/serialize.js";
 
+const mediaBaseUrl = (process.env.BACKEND_PUBLIC_URL ?? process.env.BACKEND_API_URL ?? "http://localhost:4000").replace(
+  /\/+$/,
+  ""
+);
+
 function serializeMedia(media: Array<{ type: string; src: string; alt: string | null }>) {
   return media.map((entry) => ({
     type: entry.type,
-    src: entry.src,
+    src: /^(https?:|data:|blob:)/.test(entry.src)
+      ? entry.src
+      : entry.src.startsWith("/uploads/")
+        ? `${mediaBaseUrl}${entry.src}`
+        : entry.src,
     alt: entry.alt ?? ""
   }));
 }

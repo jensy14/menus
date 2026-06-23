@@ -63,6 +63,7 @@ type MenuItemDraft = {
     src: string;
     alt: string;
     fileName: string;
+    file?: File | null;
   }>;
   active: boolean;
 };
@@ -90,7 +91,8 @@ function createItemDraft(item?: AdminMenuCategory["items"][number], categoryId?:
             type: entry.type === "video" ? "video" : "image",
             src: entry.src,
             alt: entry.alt,
-            fileName: entry.src.split("/").pop() ?? "media"
+            fileName: entry.src.split("/").pop() ?? "media",
+            file: null
           }))
         : [
             {
@@ -98,7 +100,8 @@ function createItemDraft(item?: AdminMenuCategory["items"][number], categoryId?:
               type: "image",
               src: "/botana/empanadas-queso.webp",
               alt: "Foto del plato",
-              fileName: "empanadas-queso.webp"
+              fileName: "empanadas-queso.webp",
+              file: null
             }
           ],
       active: item.active
@@ -118,7 +121,8 @@ function createItemDraft(item?: AdminMenuCategory["items"][number], categoryId?:
         type: "image",
         src: "/botana/empanadas-queso.webp",
         alt: "Foto del plato",
-        fileName: "empanadas-queso.webp"
+        fileName: "empanadas-queso.webp",
+        file: null
       }
     ],
     active: true
@@ -127,15 +131,6 @@ function createItemDraft(item?: AdminMenuCategory["items"][number], categoryId?:
 
 function makeMediaId(prefix: string) {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-async function fileToDataUrl(file: File) {
-  return await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error("No se pudo leer el archivo"));
-    reader.readAsDataURL(file);
-  });
 }
 
 function createCategoryDraft(category?: AdminMenuCategory): CategoryDraft {
@@ -339,24 +334,38 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
   }
 
   async function saveItem() {
+    const mediaPayload = itemDraft.media.map((entry, index) => ({
+      clientId: entry.id,
+      type: entry.type,
+      alt: entry.alt,
+      order: index,
+      existingSrc: entry.file ? undefined : entry.src
+    }));
+
+    const buildMediaFormData = () => {
+      const formData = new FormData();
+      formData.append("venueId", venueId);
+      formData.append("categoryId", itemDraft.categoryId);
+      formData.append("name", itemDraft.name);
+      formData.append("description", itemDraft.description);
+      formData.append("price", itemDraft.price);
+      formData.append("etaMinutes", itemDraft.etaMinutes);
+      formData.append("active", String(itemDraft.active));
+      formData.append("media", JSON.stringify(mediaPayload));
+
+      itemDraft.media.forEach((entry) => {
+        if (entry.file) {
+          formData.append(`media_file_${entry.id}`, entry.file, entry.file.name);
+        }
+      });
+
+      return formData;
+    };
+
     if (itemMode === "create") {
       await runAction(
         "create-item",
-        () =>
-          createAdminMenuItem({
-            venueId,
-            categoryId: itemDraft.categoryId,
-            name: itemDraft.name,
-            description: itemDraft.description,
-            price: Number(itemDraft.price),
-            etaMinutes: Number(itemDraft.etaMinutes),
-            media: itemDraft.media.map((entry, index) => ({
-              type: entry.type,
-              src: entry.src,
-              alt: entry.alt,
-              order: index
-            }))
-          }),
+        () => createAdminMenuItem(buildMediaFormData()),
         "Plato creado",
         () => {
           setItemDialogOpen(false);
@@ -373,21 +382,16 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
 
     await runAction(
       `update-item-${selectedItem.id}`,
-      () =>
-        updateAdminMenuItem(selectedItem.id, {
-          name: itemDraft.name,
-          description: itemDraft.description,
-          price: Number(itemDraft.price),
-          etaMinutes: Number(itemDraft.etaMinutes),
-          active: itemDraft.active,
-          categoryId: itemDraft.categoryId,
-          media: itemDraft.media.map((entry, index) => ({
-            type: entry.type,
-            src: entry.src,
-            alt: entry.alt,
-            order: index
-          }))
-        }),
+      () => {
+        const formData = buildMediaFormData();
+        formData.set("name", itemDraft.name);
+        formData.set("description", itemDraft.description);
+        formData.set("price", itemDraft.price);
+        formData.set("etaMinutes", itemDraft.etaMinutes);
+        formData.set("active", String(itemDraft.active));
+        formData.set("categoryId", itemDraft.categoryId);
+        return updateAdminMenuItem(selectedItem.id, formData);
+      },
       "Plato actualizado",
       () => {
         setItemDialogOpen(false);
@@ -406,9 +410,10 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
       Array.from(files).map(async (file) => ({
         id: makeMediaId(mode),
         type: mode,
-        src: await fileToDataUrl(file),
+        src: URL.createObjectURL(file),
         alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
-        fileName: file.name
+        fileName: file.name,
+        file
       }))
     );
 
@@ -425,6 +430,10 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
       ...current,
       media: current.media.filter((entry) => entry.id !== mediaId)
     }));
+    const mediaToRemove = itemDraft.media.find((entry) => entry.id === mediaId);
+    if (mediaToRemove?.src.startsWith("blob:")) {
+      URL.revokeObjectURL(mediaToRemove.src);
+    }
     setItemEditing(true);
   }
 

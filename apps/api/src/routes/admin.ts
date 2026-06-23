@@ -1,4 +1,7 @@
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { requireAdminSession, resolveVenueScope } from "../lib/admin-auth.js";
@@ -16,6 +19,11 @@ const orderStatusOrder = {
 } as const;
 
 const activeWaiterStatuses = ["open", "in_progress"] as const;
+const uploadRoot = fileURLToPath(new URL("../../uploads", import.meta.url));
+const mediaBaseUrl = (process.env.BACKEND_PUBLIC_URL ?? process.env.BACKEND_API_URL ?? "http://localhost:4000").replace(
+  /\/+$/,
+  ""
+);
 
 function startOfDay() {
   const value = new Date();
@@ -62,6 +70,142 @@ function toNumberValue(value: unknown, fallback = 0) {
 
 function toStringValue(value: unknown, fallback = "") {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : fallback;
+}
+
+function toBooleanValue(value: unknown, fallback = false) {
+  if (typeof value === "boolean") {
+    return value;
+  }
+
+  if (typeof value === "string") {
+    return ["true", "1", "yes", "on"].includes(value.toLowerCase());
+  }
+
+  return fallback;
+}
+
+function ensureUploadDir() {
+  return fs.mkdir(uploadRoot, { recursive: true });
+}
+
+function resolveMediaUrl(src: string) {
+  if (/^(https?:|data:|blob:)/.test(src)) {
+    return src;
+  }
+
+  if (src.startsWith("/uploads/")) {
+    return `${mediaBaseUrl}${src}`;
+  }
+
+  return src;
+}
+
+function fileExtensionFromMimeType(mimetype: string, fallback = ".bin") {
+  const map: Record<string, string> = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+    "video/mp4": ".mp4",
+    "video/webm": ".webm",
+    "video/quicktime": ".mov"
+  };
+
+  return map[mimetype] ?? fallback;
+}
+
+async function storeUploadedMediaFile(part: { filename: string; mimetype: string; toBuffer: () => Promise<Buffer> }) {
+  await ensureUploadDir();
+
+  const extension = path.extname(part.filename) || fileExtensionFromMimeType(part.mimetype);
+  const fileName = `${crypto.randomUUID()}${extension}`;
+  const relativePath = `/uploads/${fileName}`;
+  const filePath = path.join(uploadRoot, fileName);
+  await fs.writeFile(filePath, await part.toBuffer());
+
+  return relativePath;
+}
+
+type UploadedMediaFile = { filename: string; mimetype: string; toBuffer: () => Promise<Buffer> };
+type MenuMediaPayload =
+  | {
+      clientId?: string;
+      type?: string;
+      alt?: string;
+      order?: number | string;
+      existingSrc?: string;
+    }
+  | {
+      type?: string;
+      src?: string;
+      alt?: string;
+      order?: number | string;
+    };
+
+async function readAdminMenuItemPayload(request: any) {
+  if (!request.isMultipart()) {
+    const body = request.body as {
+      venueId?: string;
+      categoryId?: string;
+      name?: string;
+      description?: string;
+      price?: number | string;
+      etaMinutes?: number | string;
+      active?: boolean | string;
+      media?: Array<{
+        type?: string;
+        src?: string;
+        alt?: string;
+        order?: number | string;
+      }>;
+    };
+
+    return {
+      venueId: toStringValue(body?.venueId),
+      categoryId: toStringValue(body?.categoryId),
+      name: toStringValue(body?.name),
+      description: toStringValue(body?.description),
+      price: toNumberValue(body?.price, 0),
+      etaMinutes: toNumberValue(body?.etaMinutes, 0),
+      active: toBooleanValue(body?.active, true),
+      media: (body?.media ?? []) as MenuMediaPayload[],
+      uploadedFiles: new Map<string, UploadedMediaFile>()
+    };
+  }
+
+  const fields: Record<string, string> = {};
+  const uploadedFiles = new Map<string, UploadedMediaFile>();
+
+  for await (const part of request.parts()) {
+    if (part.type === "file") {
+      uploadedFiles.set(part.fieldname, part);
+      continue;
+    }
+
+    fields[part.fieldname] = part.value;
+  }
+
+  let media: MenuMediaPayload[] = [];
+
+  if (fields.media) {
+    try {
+      media = JSON.parse(fields.media) as typeof media;
+    } catch {
+      media = [];
+    }
+  }
+
+  return {
+    venueId: toStringValue(fields.venueId),
+    categoryId: toStringValue(fields.categoryId),
+    name: toStringValue(fields.name),
+    description: toStringValue(fields.description),
+    price: toNumberValue(fields.price, 0),
+    etaMinutes: toNumberValue(fields.etaMinutes, 0),
+    active: toBooleanValue(fields.active, true),
+    media,
+    uploadedFiles
+  };
 }
 
 function generateTableCode(label: string) {
@@ -975,7 +1119,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           etaMinutes: item.etaMinutes,
           media: item.media.map((media) => ({
             type: media.type,
-            src: media.src,
+            src: resolveMediaUrl(media.src),
             alt: media.alt ?? "",
             order: media.order
           })),
@@ -1250,22 +1394,13 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       return;
     }
 
-    const body = request.body as {
-      venueId?: string;
-      categoryId?: string;
-      name?: string;
-      description?: string;
-      price?: number | string;
-      etaMinutes?: number | string;
-      media?: Array<{ type?: string; src?: string; alt?: string; order?: number | string }>;
-    };
-
-    const venueId = resolveVenueScope(session, body?.venueId);
-    const categoryId = toStringValue(body?.categoryId);
-    const name = toStringValue(body?.name);
-    const description = toStringValue(body?.description);
-    const price = toNumberValue(body?.price, 0);
-    const etaMinutes = toNumberValue(body?.etaMinutes, 0);
+    const payload = await readAdminMenuItemPayload(request);
+    const venueId = resolveVenueScope(session, payload.venueId);
+    const categoryId = toStringValue(payload.categoryId);
+    const name = toStringValue(payload.name);
+    const description = toStringValue(payload.description);
+    const price = toNumberValue(payload.price, 0);
+    const etaMinutes = toNumberValue(payload.etaMinutes, 0);
 
     if (!venueId || !categoryId || !name || !description || price <= 0) {
       return reply.code(400).send({
@@ -1281,21 +1416,37 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         name,
         description,
         price: new Prisma.Decimal(price),
-        etaMinutes: Math.max(0, Math.round(etaMinutes))
+        etaMinutes: Math.max(0, Math.round(etaMinutes)),
+        active: payload.active
       }
     });
 
-    if (body?.media?.length) {
-      await prisma.menuItemMedia.createMany({
-        data: body.media
-          .filter((media) => toStringValue(media?.src) && toStringValue(media?.type))
-          .map((media, index) => ({
+    if (payload.media?.length) {
+      const nextMedia = await Promise.all(
+        payload.media.map(async (media, index) => {
+          const mediaEntry = media as {
+            clientId?: string;
+            existingSrc?: string;
+            type?: string;
+            alt?: string;
+            order?: number | string;
+          };
+          const clientId = toStringValue(mediaEntry.clientId, `media-${index}`);
+          const uploaded = clientId ? payload.uploadedFiles.get(`media_file_${clientId}`) : undefined;
+          const storedSrc = uploaded ? await storeUploadedMediaFile(uploaded) : toStringValue(mediaEntry.existingSrc);
+
+          return {
             menuItemId: item.id,
-            type: toStringValue(media.type),
-            src: toStringValue(media.src),
-            alt: toStringValue(media.alt, ""),
-            order: toNumberValue(media.order, index)
-          }))
+            type: toStringValue(mediaEntry.type),
+            src: storedSrc,
+            alt: toStringValue(mediaEntry.alt, ""),
+            order: toNumberValue(mediaEntry.order, index)
+          };
+        })
+      );
+
+      await prisma.menuItemMedia.createMany({
+        data: nextMedia.filter((media) => media.src && media.type)
       });
     }
 
@@ -1323,15 +1474,6 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     }
 
     const { itemId } = request.params as { itemId: string };
-    const body = request.body as {
-      name?: string;
-      description?: string;
-      price?: number | string;
-      etaMinutes?: number | string;
-      active?: boolean;
-      categoryId?: string;
-      media?: Array<{ type?: string; src?: string; alt?: string; order?: number | string }>;
-    };
 
     const existing = await prisma.menuItem.findUnique({ where: { id: itemId } });
     if (!existing) {
@@ -1343,30 +1485,47 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       return reply.code(403).send({ success: false, error: "Forbidden" });
     }
 
+    const payload = await readAdminMenuItemPayload(request);
+
     const updated = await prisma.menuItem.update({
       where: { id: itemId },
       data: {
-        name: toStringValue(body?.name, existing.name),
-        description: toStringValue(body?.description, existing.description),
-        price: body?.price !== undefined ? new Prisma.Decimal(toNumberValue(body.price, toNumber(existing.price))) : existing.price,
-        etaMinutes: body?.etaMinutes !== undefined ? Math.max(0, Math.round(toNumberValue(body.etaMinutes, existing.etaMinutes))) : existing.etaMinutes,
-        active: typeof body?.active === "boolean" ? body.active : existing.active,
-        categoryId: toStringValue(body?.categoryId, existing.categoryId)
+        name: toStringValue(payload.name, existing.name),
+        description: toStringValue(payload.description, existing.description),
+        price: payload.price !== undefined ? new Prisma.Decimal(toNumberValue(payload.price, toNumber(existing.price))) : existing.price,
+        etaMinutes: payload.etaMinutes !== undefined ? Math.max(0, Math.round(toNumberValue(payload.etaMinutes, existing.etaMinutes))) : existing.etaMinutes,
+        active: typeof payload.active === "boolean" ? payload.active : existing.active,
+        categoryId: toStringValue(payload.categoryId, existing.categoryId)
       }
     });
 
-    if (body?.media) {
+    if (payload.media) {
+      const nextMedia = await Promise.all(
+        payload.media.map(async (media, index) => {
+          const mediaEntry = media as {
+            clientId?: string;
+            existingSrc?: string;
+            type?: string;
+            alt?: string;
+            order?: number | string;
+          };
+          const clientId = toStringValue(mediaEntry.clientId, `media-${index}`);
+          const uploaded = clientId ? payload.uploadedFiles.get(`media_file_${clientId}`) : undefined;
+          const storedSrc = uploaded ? await storeUploadedMediaFile(uploaded) : toStringValue(mediaEntry.existingSrc);
+
+          return {
+            menuItemId: itemId,
+            type: toStringValue(mediaEntry.type),
+            src: storedSrc,
+            alt: toStringValue(mediaEntry.alt, ""),
+            order: toNumberValue(mediaEntry.order, index)
+          };
+        })
+      );
+
       await prisma.menuItemMedia.deleteMany({ where: { menuItemId: itemId } });
       await prisma.menuItemMedia.createMany({
-        data: body.media
-          .filter((media) => toStringValue(media?.src) && toStringValue(media?.type))
-          .map((media, index) => ({
-            menuItemId: itemId,
-            type: toStringValue(media.type),
-            src: toStringValue(media.src),
-            alt: toStringValue(media.alt, ""),
-            order: toNumberValue(media.order, index)
-          }))
+        data: nextMedia.filter((media) => media.src && media.type)
       });
     }
 

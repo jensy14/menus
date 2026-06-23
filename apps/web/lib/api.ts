@@ -102,13 +102,11 @@ export type SessionResponse = {
 };
 
 async function request<T>(path: string, init?: RequestInit, headers?: HeadersInit): Promise<T> {
+  const body = init?.body;
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(headers ?? {}),
-      ...(init?.headers ?? {})
-    },
+    headers: isFormData ? { ...(headers ?? {}), ...(init?.headers ?? {}) } : { "Content-Type": "application/json", ...(headers ?? {}), ...(init?.headers ?? {}) },
     cache: "no-store"
   });
 
@@ -312,15 +310,18 @@ export async function createAdminMenuCategory(
 }
 
 export async function createAdminMenuItem(
-  body: {
+  body:
+    | {
     venueId?: string;
     categoryId: string;
     name: string;
     description: string;
     price: number;
     etaMinutes: number;
+    active?: boolean;
     media?: Array<{ type: string; src: string; alt: string; order?: number }>;
-  },
+  }
+    | FormData,
   headers?: HeadersInit
 ) {
   return request<{ id: string; venueId: string; categoryId: string; name: string; description: string; price: number; etaMinutes: number; active: boolean }>(
@@ -335,7 +336,8 @@ export async function createAdminMenuItem(
 
 export async function updateAdminMenuItem(
   itemId: string,
-  body: {
+  body:
+    | {
     name?: string;
     description?: string;
     price?: number;
@@ -343,7 +345,8 @@ export async function updateAdminMenuItem(
     active?: boolean;
     categoryId?: string;
     media?: Array<{ type: string; src: string; alt: string; order?: number }>;
-  },
+  }
+    | FormData,
   headers?: HeadersInit
 ) {
   return request<{ id: string; name: string; price: number; etaMinutes: number; active: boolean }>(

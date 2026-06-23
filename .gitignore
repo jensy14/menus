@@ -15,4 +15,5 @@ apps/api/prisma/migrations
 !apps/api/prisma/migrations/**
 apps/api/.prisma
 apps/api/src/generated
+apps/api/uploads
 docker-data

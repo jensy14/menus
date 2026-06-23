@@ -194,6 +194,22 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
   const [categoryMode, setCategoryMode] = useState<"list" | "create">("list");
   const [categoryEditing, setCategoryEditing] = useState(false);
   const [categoryDraft, setCategoryDraft] = useState<CategoryDraft>(createCategoryDraft(categories[0]));
+  const [mediaPreview, setMediaPreview] = useState<null | MenuItemDraft["media"][number]>(null);
+
+  useEffect(() => {
+    if (!mediaPreview) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMediaPreview(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mediaPreview]);
 
   useEffect(() => {
     if (itemMode === "create") {
@@ -928,14 +944,21 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                             <div className="admin-empty-inline">Sube fotos o video para construir el detalle del plato.</div>
                           ) : (
                             itemDraft.media.map((media, index) => (
-                              <article key={media.id} className="admin-media-card">
-                                <div className="admin-media-preview">
+                              <article key={media.id} className="admin-media-card admin-media-card-compact">
+                                <button
+                                  type="button"
+                                  className="admin-media-preview-button"
+                                  aria-label={`Abrir vista previa de ${media.fileName}`}
+                                  title="Ver en grande"
+                                  onClick={() => setMediaPreview(media)}
+                                >
                                   {media.type === "video" ? (
-                                    <video controls src={media.src} />
+                                    <video src={media.src} muted playsInline />
                                   ) : (
                                     <img src={media.src} alt={media.alt} />
                                   )}
-                                </div>
+                                  <span className="admin-media-zoom-badge">Ver</span>
+                                </button>
                                 <div className="admin-media-copy">
                                   <strong>{media.fileName}</strong>
                                   <p>{media.type === "video" ? "Video principal" : index === 0 ? "Foto principal" : "Foto del carrusel"}</p>
@@ -962,6 +985,7 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                                       type="button"
                                       onClick={() => reorderMedia(media.id, "up")}
                                       disabled={index === 0}
+                                      aria-label="Mover arriba"
                                     >
                                       ↑
                                     </button>
@@ -970,6 +994,7 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                                       type="button"
                                       onClick={() => reorderMedia(media.id, "down")}
                                       disabled={index === itemDraft.media.length - 1}
+                                      aria-label="Mover abajo"
                                     >
                                       ↓
                                     </button>
@@ -988,6 +1013,30 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                             ))
                           )}
                         </div>
+                        {mediaPreview ? (
+                          <div className="admin-media-lightbox" role="dialog" aria-modal="true" onClick={() => setMediaPreview(null)}>
+                            <div className="admin-media-lightbox-panel" onClick={(event) => event.stopPropagation()}>
+                              <button
+                                type="button"
+                                className="admin-media-lightbox-close"
+                                onClick={() => setMediaPreview(null)}
+                              >
+                                Cerrar
+                              </button>
+                              <div className="admin-media-lightbox-body">
+                                {mediaPreview.type === "video" ? (
+                                  <video controls autoPlay src={mediaPreview.src} />
+                                ) : (
+                                  <img src={mediaPreview.src} alt={mediaPreview.alt} />
+                                )}
+                              </div>
+                              <div className="admin-media-lightbox-caption">
+                                <strong>{mediaPreview.fileName}</strong>
+                                <p>{mediaPreview.alt || "Sin descripción"}</p>
+                              </div>
+                            </div>
+                          </div>
+                        ) : null}
                       </div>
                     </section>
                   </div>

@@ -899,147 +899,149 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                           <option value="inactive">Inactivo</option>
                         </select>
                       </label>
-
-                      <div className="admin-media-manager">
-                        <div className="admin-card-head">
-                          <div>
-                            <p className="admin-section-kicker">Media</p>
-                            <h4>Fotos, carrusel y video</h4>
-                          </div>
-                        </div>
-
-                        <div className="admin-media-uploader">
-                          <label className="admin-field">
-                            <span>Subir fotos o carrusel</span>
-                            <input
-                              className="admin-input"
-                              type="file"
-                              accept="image/*"
-                              multiple
-                              onChange={(event) => {
-                                setItemEditing(true);
-                                void handleMediaSelection(event.target.files, "image");
-                                event.currentTarget.value = "";
-                              }}
-                            />
-                          </label>
-
-                          <label className="admin-field">
-                            <span>Subir video</span>
-                            <input
-                              className="admin-input"
-                              type="file"
-                              accept="video/*"
-                              onChange={(event) => {
-                                setItemEditing(true);
-                                void handleMediaSelection(event.target.files, "video");
-                                event.currentTarget.value = "";
-                              }}
-                            />
-                          </label>
-                        </div>
-
-                        <div className="admin-media-gallery">
-                          {itemDraft.media.length === 0 ? (
-                            <div className="admin-empty-inline">Sube fotos o video para construir el detalle del plato.</div>
-                          ) : (
-                            itemDraft.media.map((media, index) => (
-                              <article key={media.id} className="admin-media-card admin-media-card-compact">
-                                <button
-                                  type="button"
-                                  className="admin-media-preview-button"
-                                  aria-label={`Abrir vista previa de ${media.fileName}`}
-                                  title="Ver en grande"
-                                  onClick={() => setMediaPreview(media)}
-                                >
-                                  {media.type === "video" ? (
-                                    <video src={media.src} muted playsInline />
-                                  ) : (
-                                    <img src={media.src} alt={media.alt} />
-                                  )}
-                                  <span className="admin-media-zoom-badge">Ver</span>
-                                </button>
-                                <div className="admin-media-copy">
-                                  <strong>{media.fileName}</strong>
-                                  <p>{media.type === "video" ? "Video principal" : index === 0 ? "Foto principal" : "Foto del carrusel"}</p>
-                                  <input
-                                    className="admin-input"
-                                    value={media.alt}
-                                    onChange={(event) =>
-                                      setItemDraft((current) => ({
-                                        ...current,
-                                        media: current.media.map((entry) =>
-                                          entry.id === media.id ? { ...entry, alt: event.target.value } : entry
-                                        )
-                                      }))
-                                    }
-                                    placeholder="Texto alternativo"
-                                    disabled={!itemEditing}
-                                  />
-                                </div>
-
-                                {itemEditing ? (
-                                  <div className="admin-media-actions">
-                                    <button
-                                      className="admin-button admin-button-secondary admin-button-small"
-                                      type="button"
-                                      onClick={() => reorderMedia(media.id, "up")}
-                                      disabled={index === 0}
-                                      aria-label="Mover arriba"
-                                    >
-                                      ↑
-                                    </button>
-                                    <button
-                                      className="admin-button admin-button-secondary admin-button-small"
-                                      type="button"
-                                      onClick={() => reorderMedia(media.id, "down")}
-                                      disabled={index === itemDraft.media.length - 1}
-                                      aria-label="Mover abajo"
-                                    >
-                                      ↓
-                                    </button>
-                                    <button
-                                      className="admin-button admin-button-danger-icon admin-button-small"
-                                      type="button"
-                                      aria-label="Eliminar media"
-                                      title="Eliminar media"
-                                      onClick={() => removeMedia(media.id)}
-                                    >
-                                      <span aria-hidden="true">🗑</span>
-                                    </button>
-                                  </div>
-                                ) : null}
-                              </article>
-                            ))
-                          )}
-                        </div>
-                        {mediaPreview ? (
-                          <div className="admin-media-lightbox" role="dialog" aria-modal="true" onClick={() => setMediaPreview(null)}>
-                            <div className="admin-media-lightbox-panel" onClick={(event) => event.stopPropagation()}>
-                              <button
-                                type="button"
-                                className="admin-media-lightbox-close"
-                                onClick={() => setMediaPreview(null)}
-                              >
-                                Cerrar
-                              </button>
-                              <div className="admin-media-lightbox-body">
-                                {mediaPreview.type === "video" ? (
-                                  <video controls autoPlay src={mediaPreview.src} />
-                                ) : (
-                                  <img src={mediaPreview.src} alt={mediaPreview.alt} />
-                                )}
-                              </div>
-                              <div className="admin-media-lightbox-caption">
-                                <strong>{mediaPreview.fileName}</strong>
-                                <p>{mediaPreview.alt || "Sin descripción"}</p>
-                              </div>
-                            </div>
-                          </div>
-                        ) : null}
-                      </div>
                     </section>
                   </div>
+
+                  <section className="admin-detail-section admin-detail-wide">
+                    <div className="admin-card-head">
+                      <div>
+                        <p className="admin-section-kicker">Media</p>
+                        <h4>Fotos, carrusel y video</h4>
+                      </div>
+                    </div>
+
+                    <div className="admin-media-manager">
+                      <div className="admin-media-uploader">
+                        <label className="admin-field">
+                          <span>Subir fotos o carrusel</span>
+                          <input
+                            className="admin-input"
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            onChange={(event) => {
+                              setItemEditing(true);
+                              void handleMediaSelection(event.target.files, "image");
+                              event.currentTarget.value = "";
+                            }}
+                          />
+                        </label>
+
+                        <label className="admin-field">
+                          <span>Subir video</span>
+                          <input
+                            className="admin-input"
+                            type="file"
+                            accept="video/*"
+                            onChange={(event) => {
+                              setItemEditing(true);
+                              void handleMediaSelection(event.target.files, "video");
+                              event.currentTarget.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="admin-media-gallery">
+                        {itemDraft.media.length === 0 ? (
+                          <div className="admin-empty-inline">Sube fotos o video para construir el detalle del plato.</div>
+                        ) : (
+                          itemDraft.media.map((media, index) => (
+                            <article key={media.id} className="admin-media-card admin-media-card-compact">
+                              <button
+                                type="button"
+                                className="admin-media-preview-button"
+                                aria-label={`Abrir vista previa de ${media.fileName}`}
+                                title="Ver en grande"
+                                onClick={() => setMediaPreview(media)}
+                              >
+                                {media.type === "video" ? (
+                                  <video src={media.src} muted playsInline />
+                                ) : (
+                                  <img src={media.src} alt={media.alt} />
+                                )}
+                                <span className="admin-media-zoom-badge">Ver</span>
+                              </button>
+                              <div className="admin-media-copy">
+                                <strong>{media.fileName}</strong>
+                                <p>{media.type === "video" ? "Video principal" : index === 0 ? "Foto principal" : "Foto del carrusel"}</p>
+                                <input
+                                  className="admin-input"
+                                  value={media.alt}
+                                  onChange={(event) =>
+                                    setItemDraft((current) => ({
+                                      ...current,
+                                      media: current.media.map((entry) =>
+                                        entry.id === media.id ? { ...entry, alt: event.target.value } : entry
+                                      )
+                                    }))
+                                  }
+                                  placeholder="Texto alternativo"
+                                  disabled={!itemEditing}
+                                />
+                              </div>
+
+                              {itemEditing ? (
+                                <div className="admin-media-actions">
+                                  <button
+                                    className="admin-button admin-button-secondary admin-button-small"
+                                    type="button"
+                                    onClick={() => reorderMedia(media.id, "up")}
+                                    disabled={index === 0}
+                                    aria-label="Mover arriba"
+                                  >
+                                    ↑
+                                  </button>
+                                  <button
+                                    className="admin-button admin-button-secondary admin-button-small"
+                                    type="button"
+                                    onClick={() => reorderMedia(media.id, "down")}
+                                    disabled={index === itemDraft.media.length - 1}
+                                    aria-label="Mover abajo"
+                                  >
+                                    ↓
+                                  </button>
+                                  <button
+                                    className="admin-button admin-button-danger-icon admin-button-small"
+                                    type="button"
+                                    aria-label="Eliminar media"
+                                    title="Eliminar media"
+                                    onClick={() => removeMedia(media.id)}
+                                  >
+                                    <span aria-hidden="true">🗑</span>
+                                  </button>
+                                </div>
+                              ) : null}
+                            </article>
+                          ))
+                        )}
+                      </div>
+                      {mediaPreview ? (
+                        <div className="admin-media-lightbox" role="dialog" aria-modal="true" onClick={() => setMediaPreview(null)}>
+                          <div className="admin-media-lightbox-panel" onClick={(event) => event.stopPropagation()}>
+                            <button
+                              type="button"
+                              className="admin-media-lightbox-close"
+                              onClick={() => setMediaPreview(null)}
+                            >
+                              Cerrar
+                            </button>
+                            <div className="admin-media-lightbox-body">
+                              {mediaPreview.type === "video" ? (
+                                <video controls autoPlay src={mediaPreview.src} />
+                              ) : (
+                                <img src={mediaPreview.src} alt={mediaPreview.alt} />
+                              )}
+                            </div>
+                            <div className="admin-media-lightbox-caption">
+                              <strong>{mediaPreview.fileName}</strong>
+                              <p>{mediaPreview.alt || "Sin descripción"}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  </section>
 
                   <section className="admin-detail-history">
                     <div className="admin-card-head">

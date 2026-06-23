@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { AdminMenuCategory } from "../lib/api";
 import {
@@ -192,6 +192,7 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
   const [categoryEditing, setCategoryEditing] = useState(false);
   const [categoryDraft, setCategoryDraft] = useState<CategoryDraft>(createCategoryDraft(categories[0]));
   const [mediaPreview, setMediaPreview] = useState<null | MenuItemDraft["media"][number]>(null);
+  const mediaInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!toast) {
@@ -401,36 +402,41 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
     );
   }
 
-  async function handleMediaSelection(files: FileList | null, mode: "image" | "video") {
+  async function handleMediaSelection(files: FileList | null) {
     if (!files || files.length === 0) {
       return;
     }
 
-    const nextMedia = await Promise.all(
-      Array.from(files).map(async (file) => ({
-        id: makeMediaId(mode),
-        type: mode,
+    const nextMedia: MenuItemDraft["media"] = Array.from(files).map((file) => {
+      const type = file.type.startsWith("video/") ? "video" : "image";
+
+      return {
+        id: makeMediaId(type),
+        type,
         src: URL.createObjectURL(file),
         alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
         fileName: file.name,
         file
-      }))
-    );
+      };
+    });
 
     setItemDraft((current) => ({
       ...current,
       media: [...current.media, ...nextMedia],
-      mediaType: mode
+      mediaType: nextMedia.some((entry) => entry.type === "video") ? "video" : "image"
     }));
     setItemEditing(true);
   }
 
   function removeMedia(mediaId: string) {
-    setItemDraft((current) => ({
-      ...current,
-      media: current.media.filter((entry) => entry.id !== mediaId)
-    }));
-    const mediaToRemove = itemDraft.media.find((entry) => entry.id === mediaId);
+    let mediaToRemove: MenuItemDraft["media"][number] | undefined;
+    setItemDraft((current) => {
+      mediaToRemove = current.media.find((entry) => entry.id === mediaId);
+      return {
+        ...current,
+        media: current.media.filter((entry) => entry.id !== mediaId)
+      };
+    });
     if (mediaToRemove?.src.startsWith("blob:")) {
       URL.revokeObjectURL(mediaToRemove.src);
     }
@@ -958,47 +964,42 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                     </div>
 
                     <div className="admin-media-manager">
-                      <div className="admin-media-uploader">
-                        <label className="admin-field">
-                          <span>Subir fotos o carrusel</span>
-                          <input
-                            className="admin-input"
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            onChange={(event) => {
-                              setItemEditing(true);
-                              void handleMediaSelection(event.target.files, "image");
-                              event.currentTarget.value = "";
-                            }}
-                          />
-                        </label>
-
-                        <label className="admin-field">
-                          <span>Subir video</span>
-                          <input
-                            className="admin-input"
-                            type="file"
-                            accept="video/*"
-                            onChange={(event) => {
-                              setItemEditing(true);
-                              void handleMediaSelection(event.target.files, "video");
-                              event.currentTarget.value = "";
-                            }}
-                          />
-                        </label>
-                      </div>
-
                       <div className="admin-media-gallery">
+                        <button
+                          type="button"
+                          className="admin-media-card admin-media-card-compact admin-media-card-add"
+                          aria-label="Agregar fotos o video"
+                          title="Agregar fotos o video"
+                          onClick={() => mediaInputRef.current?.click()}
+                        >
+                          <span className="admin-media-add-icon">+</span>
+                          <span className="admin-media-add-copy">
+                            <strong>Agregar media</strong>
+                            <span>Fotos o video</span>
+                          </span>
+                        </button>
+                        <input
+                          ref={mediaInputRef}
+                          className="admin-sr-only"
+                          type="file"
+                          accept="image/*,video/*"
+                          multiple
+                          onChange={(event) => {
+                            setItemEditing(true);
+                            void handleMediaSelection(event.target.files);
+                            event.currentTarget.value = "";
+                          }}
+                        />
+
                         {itemDraft.media.length === 0 ? (
-                          <div className="admin-empty-inline">Sube fotos o video para construir el detalle del plato.</div>
+                          <div className="admin-empty-inline">Usa el + para subir fotos o video y construir el detalle del plato.</div>
                         ) : (
-                          itemDraft.media.map((media, index) => (
+                          itemDraft.media.map((media) => (
                             <article key={media.id} className="admin-media-card admin-media-card-compact">
                               <button
                                 type="button"
                                 className="admin-media-preview-button"
-                                aria-label={`Abrir vista previa de ${media.fileName}`}
+                                aria-label={`Abrir vista previa`}
                                 title="Ver en grande"
                                 onClick={() => setMediaPreview(media)}
                               >
@@ -1009,45 +1010,8 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                                 )}
                                 <span className="admin-media-zoom-badge">Ver</span>
                               </button>
-                              <div className="admin-media-copy">
-                                <strong>{media.fileName}</strong>
-                                <p>{media.type === "video" ? "Video principal" : index === 0 ? "Foto principal" : "Foto del carrusel"}</p>
-                                <input
-                                  className="admin-input"
-                                  value={media.alt}
-                                  onChange={(event) =>
-                                    setItemDraft((current) => ({
-                                      ...current,
-                                      media: current.media.map((entry) =>
-                                        entry.id === media.id ? { ...entry, alt: event.target.value } : entry
-                                      )
-                                    }))
-                                  }
-                                  placeholder="Texto alternativo"
-                                  disabled={!itemEditing}
-                                />
-                              </div>
-
                               {itemEditing ? (
                                 <div className="admin-media-actions">
-                                  <button
-                                    className="admin-button admin-button-secondary admin-button-small"
-                                    type="button"
-                                    onClick={() => reorderMedia(media.id, "up")}
-                                    disabled={index === 0}
-                                    aria-label="Mover arriba"
-                                  >
-                                    ↑
-                                  </button>
-                                  <button
-                                    className="admin-button admin-button-secondary admin-button-small"
-                                    type="button"
-                                    onClick={() => reorderMedia(media.id, "down")}
-                                    disabled={index === itemDraft.media.length - 1}
-                                    aria-label="Mover abajo"
-                                  >
-                                    ↓
-                                  </button>
                                   <button
                                     className="admin-button admin-button-danger-icon admin-button-small"
                                     type="button"
@@ -1079,10 +1043,6 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                               ) : (
                                 <img src={mediaPreview.src} alt={mediaPreview.alt} />
                               )}
-                            </div>
-                            <div className="admin-media-lightbox-caption">
-                              <strong>{mediaPreview.fileName}</strong>
-                              <p>{mediaPreview.alt || "Sin descripción"}</p>
                             </div>
                           </div>
                         </div>

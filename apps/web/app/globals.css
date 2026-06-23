@@ -2155,10 +2155,16 @@ h1 {
   border: 0;
 }
 
-.admin-media-uploader {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+.admin-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .admin-media-gallery {
@@ -2196,6 +2202,49 @@ h1 {
   scroll-snap-align: start;
 }
 
+.admin-media-card-add {
+  justify-items: center;
+  align-content: center;
+  min-height: 184px;
+  border: 1px dashed rgba(37, 99, 235, 0.25);
+  background: linear-gradient(180deg, rgba(239, 246, 255, 0.95), rgba(248, 250, 252, 0.98));
+  color: #1d4ed8;
+}
+
+.admin-media-card-add:hover {
+  border-color: rgba(37, 99, 235, 0.45);
+  transform: translateY(-1px);
+}
+
+.admin-media-add-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  color: #fff;
+  font-size: 1.75rem;
+  font-weight: 700;
+  box-shadow: 0 10px 30px rgba(37, 99, 235, 0.25);
+}
+
+.admin-media-add-copy {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  text-align: center;
+}
+
+.admin-media-add-copy strong {
+  color: #0f172a;
+}
+
+.admin-media-add-copy span {
+  color: #64748b;
+  font-size: 0.84rem;
+}
+
 .admin-media-preview-button {
   position: relative;
   width: 100%;
@@ -2226,25 +2275,6 @@ h1 {
   color: #fff;
   font-size: 0.72rem;
   font-weight: 700;
-}
-
-.admin-media-copy {
-  display: grid;
-  gap: 6px;
-}
-
-.admin-media-copy strong {
-  color: #0f172a;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.95rem;
-}
-
-.admin-media-copy p {
-  color: #64748b;
-  font-size: 0.82rem;
-  line-height: 1.35;
 }
 
 .admin-media-actions {
@@ -2304,14 +2334,6 @@ h1 {
   display: grid;
   gap: 4px;
   margin-top: 12px;
-}
-
-.admin-media-lightbox-caption strong {
-  color: #0f172a;
-}
-
-.admin-media-lightbox-caption p {
-  color: #64748b;
 }
 
 .admin-detail-summary {
@@ -2651,7 +2673,6 @@ h1 {
     grid-template-columns: 1fr;
   }
 
-  .admin-media-uploader,
   .admin-media-card {
     grid-template-columns: 1fr;
   }

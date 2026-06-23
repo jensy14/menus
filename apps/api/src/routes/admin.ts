@@ -259,6 +259,8 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           id: tenant.id,
           name: tenant.name,
           slug: tenant.slug,
+          createdAt: tenant.createdAt.toISOString(),
+          updatedAt: tenant.updatedAt.toISOString(),
           venuesCount: tenant.venues.length,
           subscriptionsCount: tenant.subscriptions.length
         })),
@@ -271,6 +273,8 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           kind: venue.kind,
           name: venue.name,
           city: venue.city,
+          createdAt: venue.createdAt.toISOString(),
+          updatedAt: venue.updatedAt.toISOString(),
           areasCount: venue._count.areas,
           tablesCount: venue._count.tables,
           menuItemsCount: venue._count.menuItems,
@@ -283,7 +287,9 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           plan: subscription.plan,
           status: subscription.status,
           startsAt: subscription.startsAt,
-          endsAt: subscription.endsAt
+          endsAt: subscription.endsAt,
+          createdAt: subscription.createdAt.toISOString(),
+          updatedAt: subscription.updatedAt.toISOString()
         }))
       }
     };
@@ -319,7 +325,11 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       data: {
         id: tenant.id,
         name: tenant.name,
-        slug: tenant.slug
+        slug: tenant.slug,
+        createdAt: tenant.createdAt.toISOString(),
+        updatedAt: tenant.updatedAt.toISOString(),
+        venuesCount: 0,
+        subscriptionsCount: 0
       }
     };
   });
@@ -365,7 +375,13 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         parentId: venue.parentId,
         kind: venue.kind,
         name: venue.name,
-        city: venue.city
+        city: venue.city,
+        createdAt: venue.createdAt.toISOString(),
+        updatedAt: venue.updatedAt.toISOString(),
+        areasCount: 0,
+        tablesCount: 0,
+        menuItemsCount: 0,
+        teamMembersCount: 0
       }
     };
   });
@@ -408,7 +424,151 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         id: subscription.id,
         tenantId: subscription.tenantId,
         plan: subscription.plan,
-        status: subscription.status
+        status: subscription.status,
+        startsAt: subscription.startsAt,
+        endsAt: subscription.endsAt,
+        createdAt: subscription.createdAt.toISOString(),
+        updatedAt: subscription.updatedAt.toISOString()
+      }
+    };
+  });
+
+  app.patch("/v1/admin/platform/tenants/:tenantId", async (request, reply) => {
+    const session = await requireSuperAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { tenantId } = request.params as { tenantId: string };
+    const body = request.body as {
+      name?: string;
+      slug?: string;
+    };
+
+    const existing = await prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Tenant not found" });
+    }
+
+    const updated = await prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        name: toStringValue(body?.name, existing.name),
+        slug: toStringValue(body?.slug, existing.slug)
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: updated.id,
+        name: updated.name,
+        slug: updated.slug,
+        createdAt: updated.createdAt.toISOString(),
+        updatedAt: updated.updatedAt.toISOString(),
+        venuesCount: 0,
+        subscriptionsCount: 0
+      }
+    };
+  });
+
+  app.patch("/v1/admin/platform/venues/:venueId", async (request, reply) => {
+    const session = await requireSuperAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { venueId } = request.params as { venueId: string };
+    const body = request.body as {
+      tenantId?: string;
+      parentId?: string | null;
+      kind?: string;
+      name?: string;
+      city?: string | null;
+    };
+
+    const existing = await prisma.venue.findUnique({ where: { id: venueId } });
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Venue not found" });
+    }
+
+    const updated = await prisma.venue.update({
+      where: { id: venueId },
+      data: {
+        tenantId: toStringValue(body?.tenantId, existing.tenantId),
+        parentId: body?.parentId === undefined ? existing.parentId : body.parentId,
+        kind: body?.kind === "foodpark" ? "foodpark" : body?.kind === "restaurant" ? "restaurant" : existing.kind,
+        name: toStringValue(body?.name, existing.name),
+        city:
+          body?.city === undefined
+            ? existing.city
+            : typeof body.city === "string" && body.city.trim().length > 0
+              ? body.city.trim()
+              : null
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: updated.id,
+        tenantId: updated.tenantId,
+        parentId: updated.parentId,
+        kind: updated.kind,
+        name: updated.name,
+        city: updated.city,
+        createdAt: updated.createdAt.toISOString(),
+        updatedAt: updated.updatedAt.toISOString(),
+        areasCount: 0,
+        tablesCount: 0,
+        menuItemsCount: 0,
+        teamMembersCount: 0
+      }
+    };
+  });
+
+  app.patch("/v1/admin/platform/subscriptions/:subscriptionId", async (request, reply) => {
+    const session = await requireSuperAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { subscriptionId } = request.params as { subscriptionId: string };
+    const body = request.body as {
+      tenantId?: string;
+      plan?: string;
+      status?: string;
+      startsAt?: string | null;
+      endsAt?: string | null;
+    };
+
+    const existing = await prisma.subscription.findUnique({ where: { id: subscriptionId } });
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Subscription not found" });
+    }
+
+    const updated = await prisma.subscription.update({
+      where: { id: subscriptionId },
+      data: {
+        tenantId: toStringValue(body?.tenantId, existing.tenantId),
+        plan: toStringValue(body?.plan, existing.plan),
+        status: toStringValue(body?.status, existing.status),
+        startsAt: body?.startsAt === undefined ? existing.startsAt : body.startsAt ? new Date(body.startsAt) : null,
+        endsAt: body?.endsAt === undefined ? existing.endsAt : body.endsAt ? new Date(body.endsAt) : null
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: updated.id,
+        tenantId: updated.tenantId,
+        plan: updated.plan,
+        status: updated.status,
+        startsAt: updated.startsAt,
+        endsAt: updated.endsAt,
+        createdAt: updated.createdAt.toISOString(),
+        updatedAt: updated.updatedAt.toISOString()
       }
     };
   });
@@ -709,8 +869,58 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         code: table.code,
         area: table.area?.name ?? null,
         active: table.active,
+        areaId: table.areaId,
+        createdAt: table.createdAt.toISOString(),
+        updatedAt: table.updatedAt.toISOString(),
         sessionActive: table.sessions.length > 0
       }))
+    };
+  });
+
+  app.patch("/v1/admin/tables/:tableId", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { tableId } = request.params as { tableId: string };
+    const body = request.body as {
+      areaId?: string | null;
+      label?: string;
+      code?: string;
+      active?: boolean;
+    };
+
+    const existing = await prisma.table.findUnique({ where: { id: tableId } });
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Table not found" });
+    }
+
+    const venueId = resolveVenueScope(session, existing.venueId);
+    if (venueId !== existing.venueId) {
+      return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    const updated = await prisma.table.update({
+      where: { id: tableId },
+      data: {
+        areaId: body?.areaId === undefined ? existing.areaId : body.areaId,
+        label: toStringValue(body?.label, existing.label),
+        code: toStringValue(body?.code, existing.code),
+        active: typeof body?.active === "boolean" ? body.active : existing.active
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: updated.id,
+        venueId: updated.venueId,
+        areaId: updated.areaId,
+        label: updated.label,
+        code: updated.code,
+        active: updated.active
+      }
     };
   });
 
@@ -747,6 +957,9 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         name: category.name,
         emoji: category.emoji,
         active: category.active,
+        order: category.order,
+        createdAt: category.createdAt.toISOString(),
+        updatedAt: category.updatedAt.toISOString(),
         items: category.items.map((item) => ({
           id: item.id,
           categoryId: item.categoryId,
@@ -754,9 +967,59 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           price: toMoney(item.price),
           likes: item._count.likes,
           ordersCount: item._count.orderItems,
-          active: item.active
+          active: item.active,
+          description: item.description,
+          etaMinutes: item.etaMinutes,
+          createdAt: item.createdAt.toISOString(),
+          updatedAt: item.updatedAt.toISOString()
         }))
       }))
+    };
+  });
+
+  app.patch("/v1/admin/menu/categories/:categoryId", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { categoryId } = request.params as { categoryId: string };
+    const body = request.body as {
+      name?: string;
+      emoji?: string;
+      order?: number | string;
+      active?: boolean;
+    };
+
+    const existing = await prisma.menuCategory.findUnique({ where: { id: categoryId } });
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Category not found" });
+    }
+
+    const venueId = resolveVenueScope(session, existing.venueId);
+    if (venueId !== existing.venueId) {
+      return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    const updated = await prisma.menuCategory.update({
+      where: { id: categoryId },
+      data: {
+        name: toStringValue(body?.name, existing.name),
+        emoji: toStringValue(body?.emoji, existing.emoji ?? "•") || "•",
+        order: body?.order === undefined ? existing.order : toNumberValue(body.order, existing.order),
+        active: typeof body?.active === "boolean" ? body.active : existing.active
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: updated.id,
+        name: updated.name,
+        emoji: updated.emoji,
+        order: updated.order,
+        active: updated.active
+      }
     };
   });
 
@@ -784,7 +1047,9 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         venueId: area.venueId,
         name: area.name,
         order: area.order,
-        tablesCount: area.tables.length
+        tablesCount: area.tables.length,
+        createdAt: area.createdAt.toISOString(),
+        updatedAt: area.updatedAt.toISOString()
       }))
     };
   });
@@ -809,7 +1074,9 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         name: member.name,
         email: member.email,
         role: member.role,
-        active: member.active
+        active: member.active,
+        createdAt: member.createdAt.toISOString(),
+        updatedAt: member.updatedAt.toISOString()
       }))
     };
   });
@@ -858,7 +1125,9 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         name: member.name,
         email: member.email,
         role: member.role,
-        active: member.active
+        active: member.active,
+        createdAt: member.createdAt.toISOString(),
+        updatedAt: member.updatedAt.toISOString()
       }
     };
   });
@@ -958,7 +1227,10 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         venueId: category.venueId,
         name: category.name,
         emoji: category.emoji,
-        order: category.order
+        order: category.order,
+        active: category.active,
+        createdAt: category.createdAt.toISOString(),
+        updatedAt: category.updatedAt.toISOString()
       }
     };
   });
@@ -1027,7 +1299,10 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         name: item.name,
         description: item.description,
         price: toMoney(item.price),
-        etaMinutes: item.etaMinutes
+        etaMinutes: item.etaMinutes,
+        active: item.active,
+        createdAt: item.createdAt.toISOString(),
+        updatedAt: item.updatedAt.toISOString()
       }
     };
   });
@@ -1115,7 +1390,50 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         id: area.id,
         venueId: area.venueId,
         name: area.name,
-        order: area.order
+        order: area.order,
+        createdAt: area.createdAt.toISOString(),
+        updatedAt: area.updatedAt.toISOString()
+      }
+    };
+  });
+
+  app.patch("/v1/admin/areas/:areaId", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { areaId } = request.params as { areaId: string };
+    const body = request.body as {
+      name?: string;
+      order?: number | string;
+    };
+
+    const existing = await prisma.area.findUnique({ where: { id: areaId } });
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Area not found" });
+    }
+
+    const venueId = resolveVenueScope(session, existing.venueId);
+    if (venueId !== existing.venueId) {
+      return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    const updated = await prisma.area.update({
+      where: { id: areaId },
+      data: {
+        name: toStringValue(body?.name, existing.name),
+        order: body?.order === undefined ? existing.order : toNumberValue(body.order, existing.order)
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: updated.id,
+        venueId: updated.venueId,
+        name: updated.name,
+        order: updated.order
       }
     };
   });
@@ -1167,7 +1485,9 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         areaId: table.areaId,
         label: table.label,
         code: table.code,
-        active: table.active
+        active: table.active,
+        createdAt: table.createdAt.toISOString(),
+        updatedAt: table.updatedAt.toISOString()
       }
     };
   });

@@ -193,6 +193,8 @@ export type AdminPlatformResponse = {
     id: string;
     name: string;
     slug: string;
+    createdAt: string;
+    updatedAt: string;
     venuesCount: number;
     subscriptionsCount: number;
   }>;
@@ -205,6 +207,8 @@ export type AdminPlatformResponse = {
     kind: "restaurant" | "foodpark";
     name: string;
     city: string | null;
+    createdAt: string;
+    updatedAt: string;
     areasCount: number;
     tablesCount: number;
     menuItemsCount: number;
@@ -218,6 +222,8 @@ export type AdminPlatformResponse = {
     status: string;
     startsAt: string | null;
     endsAt: string | null;
+    createdAt: string;
+    updatedAt: string;
   }>;
 };
 
@@ -235,6 +241,9 @@ export type AdminMenuCategory = {
   name: string;
   emoji: string | null;
   active: boolean;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
   items: Array<{
     id: string;
     categoryId: string;
@@ -243,6 +252,10 @@ export type AdminMenuCategory = {
     likes: number;
     ordersCount: number;
     active: boolean;
+    description: string;
+    etaMinutes: number;
+    createdAt: string;
+    updatedAt: string;
   }>;
 };
 
@@ -262,6 +275,8 @@ export type AdminArea = {
   name: string;
   order: number;
   tablesCount: number;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type AdminTable = {
@@ -269,7 +284,10 @@ export type AdminTable = {
   label: string;
   code: string;
   area: string | null;
+  areaId: string | null;
   active: boolean;
+  createdAt: string;
+  updatedAt: string;
   sessionActive: boolean;
 };
 
@@ -331,11 +349,46 @@ export async function updateAdminMenuItem(
   );
 }
 
+export async function updateAdminMenuCategory(
+  categoryId: string,
+  body: {
+    name?: string;
+    emoji?: string;
+    order?: number;
+    active?: boolean;
+  },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; name: string; emoji: string | null; order: number; active: boolean }>(
+    `/v1/admin/menu/categories/${encodeURIComponent(categoryId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
 export async function createAdminArea(body: { venueId?: string; name: string; order?: number }, headers?: HeadersInit) {
   return request<{ id: string; venueId: string; name: string; order: number }>(
     "/v1/admin/areas",
     {
       method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function updateAdminArea(
+  areaId: string,
+  body: { name?: string; order?: number },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; venueId: string; name: string; order: number }>(
+    `/v1/admin/areas/${encodeURIComponent(areaId)}`,
+    {
+      method: "PATCH",
       body: JSON.stringify(body)
     },
     headers
@@ -350,6 +403,21 @@ export async function createAdminTable(
     "/v1/admin/tables",
     {
       method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function updateAdminTable(
+  tableId: string,
+  body: { areaId?: string | null; label?: string; code?: string; active?: boolean },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; venueId: string; areaId: string | null; label: string; code: string; active: boolean }>(
+    `/v1/admin/tables/${encodeURIComponent(tableId)}`,
+    {
+      method: "PATCH",
       body: JSON.stringify(body)
     },
     headers
@@ -371,6 +439,8 @@ export type AdminTeamMember = {
   email: string;
   role: "super_admin" | "owner" | "manager" | "kitchen" | "waiter" | "cashier" | "analyst";
   active: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export async function getAdminTeam(venueId?: string, headers?: HeadersInit) {
@@ -419,6 +489,49 @@ export async function updateAdminTeamMember(
   );
 }
 
+export async function updateAdminTenant(
+  tenantId: string,
+  body: { name?: string; slug?: string },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; name: string; slug: string }>(
+    `/v1/admin/platform/tenants/${encodeURIComponent(tenantId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function updateAdminVenue(
+  venueId: string,
+  body: {
+    tenantId?: string;
+    parentId?: string | null;
+    kind?: "restaurant" | "foodpark";
+    name?: string;
+    city?: string | null;
+  },
+  headers?: HeadersInit
+) {
+  return request<{
+    id: string;
+    tenantId: string;
+    parentId: string | null;
+    kind: "restaurant" | "foodpark";
+    name: string;
+    city: string | null;
+  }>(
+    `/v1/admin/platform/venues/${encodeURIComponent(venueId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
 export async function createAdminTenant(
   body: { name: string; slug?: string },
   headers?: HeadersInit
@@ -455,6 +568,21 @@ export async function createAdminSubscription(
     "/v1/admin/platform/subscriptions",
     {
       method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function updateAdminSubscription(
+  subscriptionId: string,
+  body: { tenantId?: string; plan?: string; status?: string; startsAt?: string | null; endsAt?: string | null },
+  headers?: HeadersInit
+) {
+  return request<{ id: string; tenantId: string; plan: string; status: string }>(
+    `/v1/admin/platform/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    {
+      method: "PATCH",
       body: JSON.stringify(body)
     },
     headers

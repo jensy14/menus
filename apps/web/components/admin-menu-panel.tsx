@@ -916,8 +916,8 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                               type="file"
                               accept="image/*"
                               multiple
-                              disabled={!itemEditing}
                               onChange={(event) => {
+                                setItemEditing(true);
                                 void handleMediaSelection(event.target.files, "image");
                                 event.currentTarget.value = "";
                               }}
@@ -930,8 +930,8 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                               className="admin-input"
                               type="file"
                               accept="video/*"
-                              disabled={!itemEditing}
                               onChange={(event) => {
+                                setItemEditing(true);
                                 void handleMediaSelection(event.target.files, "video");
                                 event.currentTarget.value = "";
                               }}

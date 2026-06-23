@@ -2252,7 +2252,7 @@ h1 {
 }
 
 .admin-media-lightbox-panel {
-  width: min(860px, 100%);
+  width: min(1180px, calc(100vw - 32px));
   padding: 16px;
   border-radius: 22px;
   background: #fff;
@@ -2637,6 +2637,11 @@ h1 {
   .admin-media-card-compact {
     min-width: 180px;
     max-width: 180px;
+  }
+
+  .admin-media-lightbox-panel {
+    width: calc(100vw - 20px);
+    padding: 12px;
   }
 
   .admin-fab {

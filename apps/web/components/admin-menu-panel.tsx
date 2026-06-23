@@ -115,14 +115,18 @@ function createCategoryDraft(category?: AdminMenuCategory): CategoryDraft {
 
 export function AdminMenuPanel({ venueId, menu }: AdminMenuPanelProps) {
   const categories = menu ?? [];
-  const items = categories.flatMap((category) =>
-    category.items.map((item) => ({
-      ...item,
-      categoryName: category.name,
-      categoryEmoji: category.emoji,
-      categoryActive: category.active,
-      categoryOrder: category.order
-    }))
+  const items = useMemo(
+    () =>
+      categories.flatMap((category) =>
+        category.items.map((item) => ({
+          ...item,
+          categoryName: category.name,
+          categoryEmoji: category.emoji,
+          categoryActive: category.active,
+          categoryOrder: category.order
+        }))
+      ),
+    [categories]
   );
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState("Gestiona categorías, platos y estados.");

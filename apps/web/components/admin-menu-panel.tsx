@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import type { AdminMenuCategory } from "../lib/api";
 import {
   createAdminMenuCategory,
@@ -156,6 +157,7 @@ function createCategoryDraft(category?: AdminMenuCategory): CategoryDraft {
 }
 
 export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPanelProps) {
+  const router = useRouter();
   const categories = menu ?? [];
   const items = useMemo(
     () =>
@@ -171,7 +173,7 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
     [categories]
   );
   const [isPending, startTransition] = useTransition();
-  const [toast, setToast] = useState("Gestiona categorías, platos y estados.");
+  const [toast, setToast] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"items" | "categories">("items");
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
@@ -195,6 +197,15 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
   const [categoryEditing, setCategoryEditing] = useState(false);
   const [categoryDraft, setCategoryDraft] = useState<CategoryDraft>(createCategoryDraft(categories[0]));
   const [mediaPreview, setMediaPreview] = useState<null | MenuItemDraft["media"][number]>(null);
+
+  useEffect(() => {
+    if (!toast) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => setToast(""), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     if (!mediaPreview) {
@@ -304,15 +315,21 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
     }
   }, [categoryPage, categoryTotalPages]);
 
-  async function runAction(action: string, task: () => Promise<unknown>, successMessage: string) {
+  async function runAction(
+    action: string,
+    task: () => Promise<unknown>,
+    successMessage: string,
+    afterSuccess?: () => void
+  ) {
     setSaving(action);
     setToast("Guardando cambios...");
 
     try {
       await task();
       setToast(successMessage);
+      afterSuccess?.();
       startTransition(() => {
-        window.location.reload();
+        router.refresh();
       });
     } catch (error) {
       setToast(error instanceof Error ? error.message : "No se pudo completar la acción");
@@ -340,7 +357,12 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
               order: index
             }))
           }),
-        "Plato creado"
+        "Plato creado",
+        () => {
+          setItemDialogOpen(false);
+          setItemEditing(false);
+          setItemMode("list");
+        }
       );
       return;
     }
@@ -366,7 +388,12 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
             order: index
           }))
         }),
-      "Plato actualizado"
+      "Plato actualizado",
+      () => {
+        setItemDialogOpen(false);
+        setItemEditing(false);
+        setItemMode("list");
+      }
     );
   }
 
@@ -432,7 +459,12 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
             emoji: categoryDraft.emoji,
             order: Number(categoryDraft.order)
           }),
-        "Categoría creada"
+        "Categoría creada",
+        () => {
+          setCategoryDialogOpen(false);
+          setCategoryEditing(false);
+          setCategoryMode("list");
+        }
       );
       return;
     }
@@ -450,7 +482,12 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
           order: Number(categoryDraft.order),
           active: categoryDraft.active
         }),
-      "Categoría actualizada"
+      "Categoría actualizada",
+      () => {
+        setCategoryDialogOpen(false);
+        setCategoryEditing(false);
+        setCategoryMode("list");
+      }
     );
   }
 
@@ -465,6 +502,7 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
 
   return (
     <div className="admin-content">
+      {toast ? <div className="admin-toast console-toast">{toast}</div> : null}
       <section className="admin-section">
         <div className="admin-section-head admin-section-head-compact">
           <div>

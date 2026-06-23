@@ -23,6 +23,8 @@ services:
       API_PORT: 4000
     ports:
       - "4000:4000"
+    volumes:
+      - menus_api_uploads:/app/apps/api/uploads
     depends_on:
       - db
 
@@ -43,3 +45,4 @@ services:
 
 volumes:
   menus_pgdata:
+  menus_api_uploads:

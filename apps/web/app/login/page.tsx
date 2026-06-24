@@ -18,7 +18,7 @@ export default async function LoginPage() {
           <p className="eyebrow">Acceso al panel</p>
           <h1>{botanaBrand.venueName}</h1>
           <p className="lede">
-            Entra como super admin o como dueño de restaurante para gestionar el SaaS, el menú y la operación.
+            Acceso administrativo para super admin y dueños. La experiencia del comensal sigue separada por QR.
           </p>
           <div className="hero-actions">
             <Link className="secondary" href="/">
@@ -31,13 +31,12 @@ export default async function LoginPage() {
         </div>
 
         <article className="panel login-help">
-          <h2>Credenciales demo</h2>
+          <h2>Accesos rápidos</h2>
           <div className="login-account-list">
             {demoAdminAccounts.map((account) => (
               <div key={account.role} className="login-account">
                 <strong>{account.role === "super_admin" ? "Super Admin" : "Dueño"}</strong>
                 <span>{account.email}</span>
-                <span>{account.password}</span>
               </div>
             ))}
           </div>
@@ -58,7 +57,7 @@ export default async function LoginPage() {
           <h2>Qué abre cada rol</h2>
           <ul className="list">
             <li><strong>Super Admin:</strong> restaurantes, food parks, suscripciones, cobros y acceso a todos los paneles.</li>
-            <li><strong>Dueño:</strong> mesas, áreas, menú, meseros, cocina, pedidos y métricas básicas.</li>
+            <li><strong>Dueño:</strong> mesas, áreas, menú, meseros, cocina, pedidos y métricas operativas.</li>
             <li><strong>Comensal:</strong> sigue entrando por QR sin login en la experiencia social.</li>
           </ul>
         </article>

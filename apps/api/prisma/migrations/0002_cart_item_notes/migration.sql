@@ -1,0 +1,2 @@
+ALTER TABLE "CartItem" ADD COLUMN "notes" TEXT;
+ALTER TABLE "OrderItem" ADD COLUMN "notes" TEXT;

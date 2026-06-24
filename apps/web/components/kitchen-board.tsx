@@ -247,7 +247,10 @@ export function KitchenBoard({ venueId, initialBoard }: KitchenBoardProps) {
                       <ul className="kitchen-item-list">
                         {order.items.map((item) => (
                           <li key={`${order.id}-${item.name}`}>
-                            <span>{item.quantity}x {item.name}</span>
+                            <span>
+                              {item.quantity}x {item.name}
+                              {item.notes ? <small>{item.notes}</small> : null}
+                            </span>
                             <strong>${(item.unitPrice * item.quantity).toFixed(2)}</strong>
                           </li>
                         ))}

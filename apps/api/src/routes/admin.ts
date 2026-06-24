@@ -786,7 +786,8 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         items: order.items.map((item) => ({
           name: item.menuItem.name,
           quantity: item.quantity,
-          unitPrice: toMoney(item.unitPrice)
+          unitPrice: toMoney(item.unitPrice),
+          notes: item.notes ?? null
         }))
       }))
       .sort((left, right) => {

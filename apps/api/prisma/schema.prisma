@@ -211,6 +211,7 @@ model CartItem {
   menuItemId String
   quantity   Int      @default(1)
   unitPrice  Decimal
+  notes      String?
   cart       Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
 }
@@ -237,6 +238,7 @@ model OrderItem {
   quantity   Int
   unitPrice  Decimal
   titleSnapshot String
+  notes      String?
   order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
 }

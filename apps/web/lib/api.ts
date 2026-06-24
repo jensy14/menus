@@ -71,10 +71,11 @@ export type CartItemResponse = {
   quantity: number;
   unitPrice: number;
   etaMinutes: number;
+  notes: string | null;
 };
 
 export type CartResponse = {
-  cartId: string;
+  cartId: string | null;
   status: string;
   items: CartItemResponse[];
 };
@@ -144,6 +145,33 @@ export async function addCartItem(sessionId: string, menuItemId: string, quantit
     method: "POST",
     body: JSON.stringify({ menuItemId, quantity })
   });
+}
+
+export async function getCart(sessionId: string) {
+  return request<CartResponse>(`/v1/public/carts/${encodeURIComponent(sessionId)}`);
+}
+
+export async function updateCartItem(
+  sessionId: string,
+  cartItemId: string,
+  body: { quantity?: number; notes?: string | null }
+) {
+  return request<CartResponse>(
+    `/v1/public/carts/${encodeURIComponent(sessionId)}/items/${encodeURIComponent(cartItemId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body)
+    }
+  );
+}
+
+export async function removeCartItem(sessionId: string, cartItemId: string) {
+  return request<CartResponse>(
+    `/v1/public/carts/${encodeURIComponent(sessionId)}/items/${encodeURIComponent(cartItemId)}`,
+    {
+      method: "DELETE"
+    }
+  );
 }
 
 export async function submitOrder(sessionId: string, notes?: string) {
@@ -611,6 +639,7 @@ export type KitchenOrder = {
     name: string;
     quantity: number;
     unitPrice: number;
+    notes: string | null;
   }>;
 };
 

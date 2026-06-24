@@ -10,11 +10,15 @@ import {
 import {
   addCartItem,
   createGuestSession,
+  getCart,
   getVenueMenu,
   likeMenuItem,
+  removeCartItem,
   requestWaiter,
   submitOrder,
+  updateCartItem,
   type CartItemResponse,
+  type CartResponse,
   type QrLookupResponse,
   type VenueMenuResponse
 } from "../lib/api";
@@ -33,6 +37,7 @@ type CartLine = {
   quantity: number;
   unitPrice: number;
   etaMinutes: number;
+  notes: string;
 };
 
 type NoticeState = {
@@ -51,9 +56,11 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const [sessionReady, setSessionReady] = useState(false);
   const [activeCategory, setActiveCategory] = useState(initialMenu.categories[0]?.id ?? "all");
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
   const [notice, setNotice] = useState<NoticeState>({ tone: "idle", text: "" });
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [pendingCartItemId, setPendingCartItemId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const isBotanaDemo = venue.id === botanaBrand.venueId;
   const displayVenueName = isBotanaDemo ? botanaBrand.venueName : venue.name;
@@ -86,6 +93,22 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   });
 
   const displayItemById = new Map(displayItems.map((item) => [item.id, item] as const));
+
+  function mapCartItems(items: CartItemResponse[]) {
+    return items.map((item) => {
+      const presentation = displayItemById.get(item.menuItemId);
+
+      return {
+        id: item.id,
+        menuItemId: item.menuItemId,
+        name: presentation?.displayName ?? item.name,
+        quantity: item.quantity,
+        unitPrice: presentation?.displayPrice ?? item.unitPrice,
+        etaMinutes: presentation?.displayEtaMinutes ?? item.etaMinutes,
+        notes: item.notes ?? ""
+      };
+    });
+  }
 
   useEffect(() => {
     const storageKey = `menus-session:${code}`;
@@ -136,6 +159,60 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     }
   }, [activeCategory, menu.categories]);
 
+  useEffect(() => {
+    if (!sessionId) {
+      return;
+    }
+
+    let cancelled = false;
+
+    getCart(sessionId)
+      .then((response: CartResponse) => {
+        if (cancelled) {
+          return;
+        }
+
+        setCart(mapCartItems(response.items));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCart([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!isCartOpen) {
+      return;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isCartOpen]);
+
+  useEffect(() => {
+    if (!isCartOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsCartOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isCartOpen]);
+
   const cartItems = cart.reduce((count, item) => count + item.quantity, 0);
   const cartTotal = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   const estimatedMinutes = cart.length === 0 ? 0 : Math.max(...cart.map((item) => item.etaMinutes));
@@ -176,20 +253,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     setPendingItemId(itemId);
     try {
       const response = await addCartItem(sessionId, itemId, 1);
-      setCart(
-        response.items.map((item: CartItemResponse) => {
-          const presentation = displayItemById.get(item.menuItemId);
-
-          return {
-            id: item.id,
-            menuItemId: item.menuItemId,
-            name: presentation?.displayName ?? item.name,
-            quantity: item.quantity,
-            unitPrice: presentation?.displayPrice ?? item.unitPrice,
-            etaMinutes: presentation?.displayEtaMinutes ?? item.etaMinutes
-          };
-        })
-      );
+      setCart(mapCartItems(response.items));
       setNotice({
         tone: "success",
         text: "Plato agregado al carrito."
@@ -204,6 +268,78 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     }
   }
 
+  async function persistCartItem(itemId: string, nextValues: { quantity?: number; notes?: string | null }) {
+    if (!sessionId) {
+      return;
+    }
+
+    setPendingCartItemId(itemId);
+    try {
+      const response = await updateCartItem(sessionId, itemId, nextValues);
+      setCart(mapCartItems(response.items));
+    } catch (error) {
+      setNotice({
+        tone: "error",
+        text: error instanceof Error ? error.message : "No se pudo actualizar el carrito"
+      });
+    } finally {
+      setPendingCartItemId(null);
+    }
+  }
+
+  async function handleCartQuantityChange(itemId: string, nextQuantity: number) {
+    const currentItem = cart.find((item) => item.id === itemId);
+    if (!currentItem) {
+      return;
+    }
+
+    if (nextQuantity <= 0) {
+      await handleRemoveCartItem(itemId);
+      return;
+    }
+
+    setCart((current) =>
+      current.map((item) => (item.id === itemId ? { ...item, quantity: nextQuantity } : item))
+    );
+    await persistCartItem(itemId, { quantity: nextQuantity, notes: currentItem.notes || null });
+  }
+
+  function handleCartNotesChange(itemId: string, notes: string) {
+    setCart((current) => current.map((item) => (item.id === itemId ? { ...item, notes } : item)));
+  }
+
+  async function handleCartNotesBlur(itemId: string) {
+    const currentItem = cart.find((item) => item.id === itemId);
+    if (!currentItem) {
+      return;
+    }
+
+    await persistCartItem(itemId, { quantity: currentItem.quantity, notes: currentItem.notes || null });
+  }
+
+  async function handleRemoveCartItem(itemId: string) {
+    if (!sessionId) {
+      return;
+    }
+
+    setPendingCartItemId(itemId);
+    try {
+      const response = await removeCartItem(sessionId, itemId);
+      setCart(mapCartItems(response.items));
+      setNotice({
+        tone: "info",
+        text: "Plato eliminado del carrito."
+      });
+    } catch (error) {
+      setNotice({
+        tone: "error",
+        text: error instanceof Error ? error.message : "No se pudo eliminar el plato"
+      });
+    } finally {
+      setPendingCartItemId(null);
+    }
+  }
+
   async function handleSubmitOrder() {
     if (!sessionId) {
       setNotice({
@@ -215,8 +351,17 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
 
     setPendingAction("order");
     try {
+      await Promise.all(
+        cart.map((item) =>
+          updateCartItem(sessionId, item.id, {
+            quantity: item.quantity,
+            notes: item.notes || null
+          })
+        )
+      );
       const response = await submitOrder(sessionId);
       setCart([]);
+      setIsCartOpen(false);
       setNotice({
         tone: "success",
         text: `Orden enviada correctamente (${response.orderId.slice(0, 6)}).`
@@ -325,6 +470,15 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
             tipo Instagram.
           </p>
           <div className="menu-hero-actions">
+            <button className="cart-trigger" onClick={() => setIsCartOpen(true)}>
+              <span className="cart-trigger-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                  <path d="M6 6h15l-1.5 7.5H8.4L7.6 9H5.2L4.5 6H2V4h3.1a1 1 0 0 1 .97.76L6.5 6ZM8.8 15a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8.9 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z" />
+                </svg>
+              </span>
+              <span>Carrito</span>
+              <strong>{cartItems}</strong>
+            </button>
             <Link className="primary" href="/menu/qr-sunset-12">
               Ver carta Botana
             </Link>
@@ -476,58 +630,132 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
               </article>
             ))}
         </div>
-
-        <aside className="cart cart-sticky">
-          <div className="cart-head">
-            <h3>Carrito</h3>
-            <span>{cartItems} items</span>
-          </div>
-
-          {cart.length === 0 ? (
-            <p className="cart-empty">Aún no agregaste platos.</p>
-          ) : (
-            <>
-              <div className="cart-lines">
-                {cart.map((item) => (
-                  <div key={item.id} className="cart-row">
-                    <span>
-                      {item.name}
-                      <small>x{item.quantity}</small>
-                    </span>
-                    <strong>${(item.unitPrice * item.quantity).toFixed(2)}</strong>
-                  </div>
-                ))}
-              </div>
-              <div className="cart-total">
-                <span>Total estimado</span>
-                <strong>${cartTotal.toFixed(2)}</strong>
-              </div>
-              <div className="cart-total">
-                <span>ETA aproximado</span>
-                <strong>{estimatedMinutes} min</strong>
-              </div>
-            </>
-          )}
-
-          <button className="primary" onClick={handleSubmitOrder} disabled={!sessionReady || cart.length === 0}>
-            {pendingAction === "order" ? "Enviando..." : "Enviar orden"}
-          </button>
-          <button
-            className="secondary"
-            onClick={() => handleWaiterRequest("call_waiter")}
-            disabled={!sessionReady}
-          >
-            {pendingAction === "call_waiter" ? "Avisando..." : "Llamar mesero"}
-          </button>
-          <button
-            className="ghost"
-            onClick={() => handleWaiterRequest("request_bill")}
-            disabled={!sessionReady}
-          >
-            {pendingAction === "request_bill" ? "Pidiendo..." : "Solicitar cuenta"}
-          </button>
-        </aside>
       </section>
+
+      {isCartOpen ? (
+        <div className="menu-modal-backdrop" role="presentation" onClick={() => setIsCartOpen(false)}>
+          <section
+            className="menu-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="menu-modal-head">
+              <div>
+                <p className="eyebrow">Carrito</p>
+                <h2 id="cart-modal-title">Revisar pedido</h2>
+                <p className="menu-modal-subtitle">
+                  Ajusta cantidades, escribe un comentario por plato y confirma la orden cuando
+                  esté lista.
+                </p>
+              </div>
+              <button className="ghost small" onClick={() => setIsCartOpen(false)}>
+                Cerrar
+              </button>
+            </div>
+
+            {cart.length === 0 ? (
+              <div className="menu-modal-empty">
+                <p className="cart-empty">Aún no agregaste platos.</p>
+                <button className="primary" onClick={() => setIsCartOpen(false)}>
+                  Seguir mirando platos
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="cart-lines cart-modal-lines">
+                  {cart.map((item) => (
+                    <article key={item.id} className="cart-modal-item">
+                      <div className="cart-modal-item-head">
+                        <div>
+                          <strong>{item.name}</strong>
+                          <span>
+                            {item.etaMinutes} min · ${item.unitPrice.toFixed(2)} c/u
+                          </span>
+                        </div>
+                        <strong>${(item.unitPrice * item.quantity).toFixed(2)}</strong>
+                      </div>
+
+                      <div className="cart-modal-controls">
+                        <div className="quantity-stepper">
+                          <button
+                            className="ghost small"
+                            onClick={() => void handleCartQuantityChange(item.id, item.quantity - 1)}
+                            disabled={pendingCartItemId === item.id}
+                          >
+                            -
+                          </button>
+                          <span>{item.quantity}</span>
+                          <button
+                            className="ghost small"
+                            onClick={() => void handleCartQuantityChange(item.id, item.quantity + 1)}
+                            disabled={pendingCartItemId === item.id}
+                          >
+                            +
+                          </button>
+                        </div>
+                        <button
+                          className="ghost small"
+                          onClick={() => void handleRemoveCartItem(item.id)}
+                          disabled={pendingCartItemId === item.id}
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+
+                      <label className="cart-note-field">
+                        <span>Comentario para cocina</span>
+                        <textarea
+                          value={item.notes}
+                          onChange={(event) => void handleCartNotesChange(item.id, event.target.value)}
+                          onBlur={() => void handleCartNotesBlur(item.id)}
+                          placeholder="Sin cebolla, bien picante, salsa aparte..."
+                          rows={3}
+                        />
+                      </label>
+                    </article>
+                  ))}
+                </div>
+
+                <div className="cart-summary-grid">
+                  <div className="cart-total">
+                    <span>Total estimado</span>
+                    <strong>${cartTotal.toFixed(2)}</strong>
+                  </div>
+                  <div className="cart-total">
+                    <span>ETA aproximado</span>
+                    <strong>{estimatedMinutes} min</strong>
+                  </div>
+                  <div className="cart-summary-actions">
+                    <button
+                      className="primary"
+                      onClick={() => void handleSubmitOrder()}
+                      disabled={!sessionReady || cart.length === 0 || pendingAction === "order"}
+                    >
+                      {pendingAction === "order" ? "Enviando..." : "Enviar orden"}
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => void handleWaiterRequest("call_waiter")}
+                      disabled={!sessionReady}
+                    >
+                      {pendingAction === "call_waiter" ? "Avisando..." : "Llamar mesero"}
+                    </button>
+                    <button
+                      className="ghost"
+                      onClick={() => void handleWaiterRequest("request_bill")}
+                      disabled={!sessionReady}
+                    >
+                      {pendingAction === "request_bill" ? "Pidiendo..." : "Solicitar cuenta"}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }

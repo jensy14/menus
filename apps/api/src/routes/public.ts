@@ -19,6 +19,63 @@ function serializeMedia(media: Array<{ type: string; src: string; alt: string | 
   }));
 }
 
+function normalizeOptionalText(value: unknown) {
+  if (value == null) {
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    return undefined;
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function serializeCartItems(
+  items: Array<{
+    id: string;
+    menuItemId: string;
+    quantity: number;
+    unitPrice: number | { toNumber: () => number; toString: () => string } | null | undefined;
+    notes: string | null;
+    menuItem: { name: string; etaMinutes: number };
+  }>
+) {
+  return items.map((item) => ({
+    id: item.id,
+    menuItemId: item.menuItemId,
+    name: item.menuItem.name,
+    quantity: item.quantity,
+    unitPrice: toMoney(item.unitPrice),
+    etaMinutes: item.menuItem.etaMinutes,
+    notes: item.notes
+  }));
+}
+
+async function loadCartPayload(cartId: string) {
+  const cart = await prisma.cart.findUnique({
+    where: { id: cartId },
+    include: {
+      items: {
+        include: {
+          menuItem: true
+        }
+      }
+    }
+  });
+
+  if (!cart) {
+    return null;
+  }
+
+  return {
+    cartId: cart.id,
+    status: cart.status,
+    items: serializeCartItems(cart.items)
+  };
+}
+
 export async function registerPublicRoutes(app: FastifyInstance) {
   app.get("/v1/public/qr/:code", async (request, reply) => {
     const { code } = request.params as { code: string };
@@ -168,9 +225,44 @@ export async function registerPublicRoutes(app: FastifyInstance) {
     };
   });
 
+  app.get("/v1/public/carts/:sessionId", async (request, reply) => {
+    const { sessionId } = request.params as { sessionId: string };
+
+    const session = await prisma.guestSession.findUnique({
+      where: { id: sessionId }
+    });
+
+    if (!session) {
+      return reply.code(404).send({
+        success: false,
+        error: "Session not found"
+      });
+    }
+
+    const cart = await prisma.cart.findUnique({
+      where: { sessionId },
+      include: {
+        items: {
+          include: {
+            menuItem: true
+          }
+        }
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        cartId: cart?.id ?? null,
+        status: cart?.status ?? "open",
+        items: cart ? serializeCartItems(cart.items) : []
+      }
+    };
+  });
+
   app.post("/v1/public/carts/:sessionId/items", async (request, reply) => {
     const { sessionId } = request.params as { sessionId: string };
-    const body = request.body as { menuItemId?: string; quantity?: number };
+    const body = request.body as { menuItemId?: string; quantity?: number; notes?: string };
 
     if (!body?.menuItemId || !body?.quantity || body.quantity < 1) {
       return reply.code(400).send({
@@ -226,7 +318,8 @@ export async function registerPublicRoutes(app: FastifyInstance) {
         where: { id: existingItem.id },
         data: {
           quantity: existingItem.quantity + body.quantity,
-          unitPrice: menuItem.price
+          unitPrice: menuItem.price,
+          notes: body.notes === undefined ? existingItem.notes : normalizeOptionalText(body.notes)
         }
       });
     } else {
@@ -235,35 +328,134 @@ export async function registerPublicRoutes(app: FastifyInstance) {
           cartId: cart.id,
           menuItemId: menuItem.id,
           quantity: body.quantity,
-          unitPrice: menuItem.price
+          unitPrice: menuItem.price,
+          notes: normalizeOptionalText(body.notes) ?? null
         }
       });
     }
 
-    const fullCart = await prisma.cart.findUnique({
-      where: { id: cart.id },
+    const fullCart = await loadCartPayload(cart.id);
+
+    return {
+      success: true,
+      data: fullCart ?? {
+        cartId: cart.id,
+        status: cart.status,
+        items: []
+      }
+    };
+  });
+
+  app.patch("/v1/public/carts/:sessionId/items/:cartItemId", async (request, reply) => {
+    const { sessionId, cartItemId } = request.params as { sessionId: string; cartItemId: string };
+    const body = request.body as { quantity?: number; notes?: string | null };
+
+    const session = await prisma.guestSession.findUnique({
+      where: { id: sessionId }
+    });
+
+    if (!session) {
+      return reply.code(404).send({
+        success: false,
+        error: "Session not found"
+      });
+    }
+
+    const cartItem = await prisma.cartItem.findFirst({
+      where: {
+        id: cartItemId,
+        cart: {
+          sessionId
+        }
+      },
       include: {
-        items: {
-          include: {
-            menuItem: true
-          }
+        cart: true
+      }
+    });
+
+    if (!cartItem) {
+      return reply.code(404).send({
+        success: false,
+        error: "Cart item not found"
+      });
+    }
+
+    if (body.quantity !== undefined && body.quantity <= 0) {
+      await prisma.cartItem.delete({
+        where: { id: cartItem.id }
+      });
+
+      const fullCartAfterDelete = await loadCartPayload(cartItem.cartId);
+      return {
+        success: true,
+        data: fullCartAfterDelete ?? {
+          cartId: cartItem.cartId,
+          status: cartItem.cart.status,
+          items: []
+        }
+      };
+    }
+
+    const updated = await prisma.cartItem.update({
+      where: { id: cartItem.id },
+      data: {
+        quantity: body.quantity === undefined ? cartItem.quantity : body.quantity,
+        notes: body.notes === undefined ? cartItem.notes : normalizeOptionalText(body.notes)
+      }
+    });
+
+    const fullCartAfterUpdate = await loadCartPayload(updated.cartId);
+    return {
+      success: true,
+      data: fullCartAfterUpdate ?? {
+        cartId: updated.cartId,
+        status: cartItem.cart.status,
+        items: []
+      }
+    };
+  });
+
+  app.delete("/v1/public/carts/:sessionId/items/:cartItemId", async (request, reply) => {
+    const { sessionId, cartItemId } = request.params as { sessionId: string; cartItemId: string };
+
+    const session = await prisma.guestSession.findUnique({
+      where: { id: sessionId }
+    });
+
+    if (!session) {
+      return reply.code(404).send({
+        success: false,
+        error: "Session not found"
+      });
+    }
+
+    const cartItem = await prisma.cartItem.findFirst({
+      where: {
+        id: cartItemId,
+        cart: {
+          sessionId
         }
       }
     });
 
+    if (!cartItem) {
+      return reply.code(404).send({
+        success: false,
+        error: "Cart item not found"
+      });
+    }
+
+    await prisma.cartItem.delete({
+      where: { id: cartItem.id }
+    });
+
+    const fullCart = await loadCartPayload(cartItem.cartId);
     return {
       success: true,
-      data: {
-        cartId: cart.id,
-        status: cart.status,
-        items: fullCart?.items.map((item) => ({
-          id: item.id,
-          menuItemId: item.menuItemId,
-          name: item.menuItem.name,
-          quantity: item.quantity,
-          unitPrice: toMoney(item.unitPrice),
-          etaMinutes: item.menuItem.etaMinutes
-        })) ?? []
+      data: fullCart ?? {
+        cartId: cartItem.cartId,
+        status: "open",
+        items: []
       }
     };
   });
@@ -329,7 +521,8 @@ export async function registerPublicRoutes(app: FastifyInstance) {
           menuItemId: item.menuItemId,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
-          titleSnapshot: item.menuItem.name
+          titleSnapshot: item.menuItem.name,
+          notes: item.notes ?? null
         }))
       });
 

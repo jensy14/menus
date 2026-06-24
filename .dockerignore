@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.DS_Store
+*.log
+coverage
+dist
+build
+tmp
+apps/**/node_modules
+apps/**/.next
+apps/**/dist
+packages/**/node_modules
+packages/**/.next
+packages/**/dist

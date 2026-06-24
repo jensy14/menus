@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: menus
       POSTGRES_PASSWORD: menus
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - menus_pgdata:/var/lib/postgresql/data
 

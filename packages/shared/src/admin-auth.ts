@@ -9,10 +9,13 @@ const sessionTtlSeconds = 60 * 60 * 12;
 export type AdminLoginAccount = {
   email: string;
   password: string;
+  passwordHash: string;
   name: string;
   role: AdminRole;
   venueId: string | null;
 };
+
+export type AdminSessionAccount = Pick<AdminLoginAccount, "email" | "name" | "role" | "venueId">;
 
 export type AdminSession = {
   email: string;
@@ -27,6 +30,7 @@ export const demoAdminAccounts: Array<AdminLoginAccount> = [
   {
     email: "admin@botana.local",
     password: "BotanaAdmin123!",
+    passwordHash: "menus-admin-salt-1:ab4830b1e05781f3639f90bcc4c59f964da3beb68e2c5cf4c3d8c441dd468e537de19c7cc0cd9f135e53cef6952b29230b0f97ea52ccf95fd40a8171b833330c",
     name: "Super Admin Botana",
     role: "super_admin",
     venueId: null
@@ -34,6 +38,7 @@ export const demoAdminAccounts: Array<AdminLoginAccount> = [
   {
     email: "owner@botana.local",
     password: "BotanaOwner123!",
+    passwordHash: "menus-admin-salt-2:7ba6bd20e12d8c16a7e4456e3a0e19f50cc0d157f9cd49fc94c8ceef4258a3bb35bdefb20db9ef69e5b6b0f1fbc0409a1345fcee498528a0be871c47d9ddd37d",
     name: "Dueño Botana",
     role: "owner",
     venueId: "venue_sunset_kitchen"
@@ -64,6 +69,28 @@ function safeJsonParse(value: string) {
   }
 }
 
+export function hashAdminPassword(password: string, salt = crypto.randomBytes(16).toString("hex")) {
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+export function verifyAdminPassword(password: string, passwordHash: string) {
+  const [salt, expectedHash] = passwordHash.split(":");
+  if (!salt || !expectedHash) {
+    return false;
+  }
+
+  const actualHash = crypto.scryptSync(password, salt, 64).toString("hex");
+  const expectedBuffer = Buffer.from(expectedHash, "hex");
+  const actualBuffer = Buffer.from(actualHash, "hex");
+
+  if (expectedBuffer.length !== actualBuffer.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(expectedBuffer, actualBuffer);
+}
+
 export function findDemoAdminAccount(email: string, password: string) {
   const normalizedEmail = normalizeEmail(email);
 
@@ -74,7 +101,7 @@ export function findDemoAdminAccount(email: string, password: string) {
   );
 }
 
-export function createAdminSession(account: AdminLoginAccount): string {
+export function createAdminSession(account: AdminSessionAccount): string {
   const issuedAt = Date.now();
   const expiresAt = issuedAt + sessionTtlSeconds * 1000;
   const payload: AdminSession = {

@@ -1,57 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  adminAuthCookieName,
-  createAdminSession,
-  demoAdminAccounts,
-  findDemoAdminAccount
-} from "@menus/shared/admin-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function getBackendBaseUrl() {
+  return (
+    process.env.BACKEND_API_URL ??
+    (process.env.NODE_ENV === "production" ? "http://5.161.245.224:4000" : "http://localhost:4000")
+  ).replace(/\/+$/, "");
+}
+
 export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => null)) as {
-    email?: string;
-    password?: string;
-  } | null;
-
-  if (!body?.email || !body?.password) {
-    return NextResponse.json(
-      { success: false, error: "email and password are required" },
-      { status: 400 }
-    );
-  }
-
-  const account = findDemoAdminAccount(body.email, body.password);
-  if (!account) {
-    return NextResponse.json({ success: false, error: "Credenciales inválidas" }, { status: 401 });
-  }
-
-  const token = createAdminSession(account);
-  const response = NextResponse.json({
-    success: true,
-    data: {
-      email: account.email,
-      name: account.name,
-      role: account.role,
-      venueId: account.venueId,
-      demoAccounts: demoAdminAccounts.map((demo) => ({
-        email: demo.email,
-        role: demo.role,
-        name: demo.name,
-        venueId: demo.venueId
-      }))
-    }
+  const response = await fetch(`${getBackendBaseUrl()}/v1/auth/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: await request.text(),
+    cache: "no-store"
   });
 
-  response.cookies.set({
-    name: adminAuthCookieName,
-    value: token,
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 12
+  const payload = await response.json().catch(() => null);
+  const nextResponse = NextResponse.json(payload ?? { success: false, error: "No se pudo iniciar sesión" }, {
+    status: response.status
   });
-  return response;
+
+  const setCookie = response.headers.get("set-cookie");
+  if (setCookie) {
+    nextResponse.headers.set("set-cookie", setCookie);
+  }
+
+  return nextResponse;
 }

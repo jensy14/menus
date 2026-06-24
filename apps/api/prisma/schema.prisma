@@ -60,15 +60,16 @@ model Subscription {
 }
 
 model AdminMember {
-  id        String           @id @default(cuid())
-  venueId   String?
-  name      String
-  email     String
-  role      AdminMemberRole
-  active    Boolean          @default(true)
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
-  venue     Venue?           @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  id           String           @id @default(cuid())
+  venueId      String?
+  name         String
+  email        String
+  passwordHash String?
+  role         AdminMemberRole
+  active       Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  venue        Venue?           @relation(fields: [venueId], references: [id], onDelete: SetNull)
 
   @@unique([venueId, email])
 }

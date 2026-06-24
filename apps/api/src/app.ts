@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerAdminRoutes } from "./routes/admin.js";
+import { registerAuthRoutes } from "./routes/auth.js";
 import { registerPublicRoutes } from "./routes/public.js";
 
 const uploadsRoot = fileURLToPath(new URL("../uploads", import.meta.url));
@@ -62,6 +63,7 @@ export function createServer() {
   });
 
   app.register(registerPublicRoutes);
+  app.register(registerAuthRoutes);
   app.register(registerAdminRoutes);
 
   return app;

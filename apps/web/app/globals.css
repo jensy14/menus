@@ -452,6 +452,10 @@ h1 {
   box-shadow: 0 10px 24px rgba(20, 15, 18, 0.08);
 }
 
+.cart-trigger-label {
+  white-space: nowrap;
+}
+
 .cart-trigger strong {
   min-width: 1.8rem;
   padding: 2px 8px;
@@ -687,6 +691,13 @@ h1 {
 .menu-brand-row,
 .brand-lockup {
   display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.menu-hero-top {
+  display: flex;
+  justify-content: space-between;
   gap: 16px;
   align-items: center;
 }
@@ -1526,6 +1537,11 @@ h1 {
   .menu-modal-head,
   .cart-modal-item-head,
   .cart-modal-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .menu-hero-top {
     flex-direction: column;
     align-items: stretch;
   }

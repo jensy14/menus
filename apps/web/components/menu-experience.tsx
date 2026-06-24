@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   botanaBrand,
   getBotanaCategoryVisual,
@@ -62,6 +62,8 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [pendingCartItemId, setPendingCartItemId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const noteSaveTimers = useRef<Record<string, number>>({});
+  const cartRef = useRef<CartLine[]>([]);
   const isBotanaDemo = venue.id === botanaBrand.venueId;
   const displayVenueName = isBotanaDemo ? botanaBrand.venueName : venue.name;
   const displayVenueKind = venue.kind === "foodpark" ? "Food park" : "Restaurante";
@@ -109,6 +111,18 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       };
     });
   }
+
+  function clearNoteSaveTimer(itemId: string) {
+    const timer = noteSaveTimers.current[itemId];
+    if (timer) {
+      window.clearTimeout(timer);
+      delete noteSaveTimers.current[itemId];
+    }
+  }
+
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
 
   useEffect(() => {
     const storageKey = `menus-session:${code}`;
@@ -213,6 +227,18 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isCartOpen]);
 
+  useEffect(() => {
+    return () => {
+      Object.keys(noteSaveTimers.current).forEach((itemId) => {
+        const timer = noteSaveTimers.current[itemId];
+        if (timer) {
+          window.clearTimeout(timer);
+        }
+        delete noteSaveTimers.current[itemId];
+      });
+    };
+  }, []);
+
   const cartItems = cart.reduce((count, item) => count + item.quantity, 0);
   const cartTotal = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   const estimatedMinutes = cart.length === 0 ? 0 : Math.max(...cart.map((item) => item.etaMinutes));
@@ -254,6 +280,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     try {
       const response = await addCartItem(sessionId, itemId, 1);
       setCart(mapCartItems(response.items));
+      setIsCartOpen(true);
       setNotice({
         tone: "success",
         text: "Plato agregado al carrito."
@@ -294,10 +321,12 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     }
 
     if (nextQuantity <= 0) {
+      clearNoteSaveTimer(itemId);
       await handleRemoveCartItem(itemId);
       return;
     }
 
+    clearNoteSaveTimer(itemId);
     setCart((current) =>
       current.map((item) => (item.id === itemId ? { ...item, quantity: nextQuantity } : item))
     );
@@ -305,10 +334,24 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   }
 
   function handleCartNotesChange(itemId: string, notes: string) {
+    clearNoteSaveTimer(itemId);
     setCart((current) => current.map((item) => (item.id === itemId ? { ...item, notes } : item)));
+
+    noteSaveTimers.current[itemId] = window.setTimeout(() => {
+      const latestItem = cartRef.current.find((item) => item.id === itemId);
+      if (!latestItem) {
+        return;
+      }
+
+      void persistCartItem(itemId, {
+        quantity: latestItem.quantity,
+        notes: latestItem.notes || null
+      });
+    }, 500);
   }
 
   async function handleCartNotesBlur(itemId: string) {
+    clearNoteSaveTimer(itemId);
     const currentItem = cart.find((item) => item.id === itemId);
     if (!currentItem) {
       return;
@@ -322,6 +365,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       return;
     }
 
+    clearNoteSaveTimer(itemId);
     setPendingCartItemId(itemId);
     try {
       const response = await removeCartItem(sessionId, itemId);
@@ -351,6 +395,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
 
     setPendingAction("order");
     try {
+      Object.keys(noteSaveTimers.current).forEach((itemId) => clearNoteSaveTimer(itemId));
       await Promise.all(
         cart.map((item) =>
           updateCartItem(sessionId, item.id, {
@@ -458,27 +503,29 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     <main className="menu-shell">
       <section className="menu-hero">
         <div className="menu-hero-copy">
-          <div className="menu-brand-row">
-            <img className="menu-brand-logo" src={botanaBrand.assets.mark} alt="Botana" />
-            <div>
-              <p className="eyebrow">Mesa {table.label}</p>
-              <h1>{displayVenueName}</h1>
+          <div className="menu-hero-top">
+            <div className="menu-brand-row">
+              <img className="menu-brand-logo" src={botanaBrand.assets.mark} alt="Botana" />
+              <div>
+                <p className="eyebrow">Mesa {table.label}</p>
+                <h1>{displayVenueName}</h1>
+              </div>
             </div>
-          </div>
-          <p className="lede">
-            Empanadas artesanales, pedido social y servicio directo desde la mesa, con estética
-            tipo Instagram.
-          </p>
-          <div className="menu-hero-actions">
             <button className="cart-trigger" onClick={() => setIsCartOpen(true)}>
               <span className="cart-trigger-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" role="presentation" focusable="false">
                   <path d="M6 6h15l-1.5 7.5H8.4L7.6 9H5.2L4.5 6H2V4h3.1a1 1 0 0 1 .97.76L6.5 6ZM8.8 15a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8.9 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z" />
                 </svg>
               </span>
-              <span>Carrito</span>
+              <span className="cart-trigger-label">Carrito</span>
               <strong>{cartItems}</strong>
             </button>
+          </div>
+          <p className="lede">
+            Empanadas artesanales, pedido social y servicio directo desde la mesa, con estética
+            tipo Instagram.
+          </p>
+          <div className="menu-hero-actions">
             <Link className="primary" href="/menu/qr-sunset-12">
               Ver carta Botana
             </Link>

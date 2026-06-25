@@ -72,6 +72,28 @@ function toStringValue(value: unknown, fallback = "") {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : fallback;
 }
 
+function normalizeHexColorValue(value: unknown) {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (value === null) {
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    return "__invalid__";
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const normalized = trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
+  return /^#[0-9a-fA-F]{6}$/.test(normalized) ? normalized.toUpperCase() : "__invalid__";
+}
+
 function toBooleanValue(value: unknown, fallback = false) {
   if (typeof value === "boolean") {
     return value;
@@ -460,6 +482,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           kind: venue.kind,
           name: venue.name,
           city: venue.city,
+          baseColor: venue.baseColor,
           createdAt: venue.createdAt.toISOString(),
           updatedAt: venue.updatedAt.toISOString(),
           areasCount: venue._count.areas,
@@ -533,15 +556,21 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       kind?: string;
       name?: string;
       city?: string;
+      baseColor?: string | null;
     };
 
     const tenantId = toStringValue(body?.tenantId);
     const kind = body?.kind === "foodpark" ? "foodpark" : body?.kind === "restaurant" ? "restaurant" : null;
     const name = toStringValue(body?.name);
     const city = typeof body?.city === "string" && body.city.trim().length > 0 ? body.city.trim() : null;
+    const baseColor = normalizeHexColorValue(body?.baseColor);
 
     if (!tenantId || !kind || !name) {
       return reply.code(400).send({ success: false, error: "tenantId, kind and name are required" });
+    }
+
+    if (baseColor === "__invalid__") {
+      return reply.code(400).send({ success: false, error: "baseColor must be a valid hex color" });
     }
 
     const venue = await prisma.venue.create({
@@ -550,7 +579,8 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         parentId: body?.parentId ?? null,
         kind,
         name,
-        city
+        city,
+        baseColor
       }
     });
 
@@ -563,6 +593,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         kind: venue.kind,
         name: venue.name,
         city: venue.city,
+        baseColor: venue.baseColor,
         createdAt: venue.createdAt.toISOString(),
         updatedAt: venue.updatedAt.toISOString(),
         areasCount: 0,
@@ -672,11 +703,17 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       kind?: string;
       name?: string;
       city?: string | null;
+      baseColor?: string | null;
     };
 
     const existing = await prisma.venue.findUnique({ where: { id: venueId } });
     if (!existing) {
       return reply.code(404).send({ success: false, error: "Venue not found" });
+    }
+
+    const baseColor = normalizeHexColorValue(body?.baseColor);
+    if (baseColor === "__invalid__") {
+      return reply.code(400).send({ success: false, error: "baseColor must be a valid hex color" });
     }
 
     const updated = await prisma.venue.update({
@@ -691,7 +728,8 @@ export async function registerAdminRoutes(app: FastifyInstance) {
             ? existing.city
             : typeof body.city === "string" && body.city.trim().length > 0
               ? body.city.trim()
-              : null
+              : null,
+        baseColor: baseColor === undefined ? existing.baseColor : baseColor
       }
     });
 
@@ -704,6 +742,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         kind: updated.kind,
         name: updated.name,
         city: updated.city,
+        baseColor: updated.baseColor,
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString(),
         areasCount: 0,

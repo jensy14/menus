@@ -107,7 +107,8 @@ export async function registerPublicRoutes(app: FastifyInstance) {
           id: table.venue.id,
           name: table.venue.name,
           kind: table.venue.kind,
-          city: table.venue.city
+          city: table.venue.city,
+          baseColor: table.venue.baseColor
         },
         table: {
           id: table.id,
@@ -122,6 +123,14 @@ export async function registerPublicRoutes(app: FastifyInstance) {
   app.get("/v1/public/venues/:venueId/menu", async (request) => {
     const { venueId } = request.params as { venueId: string };
     const sort = ((request.query as { sort?: string }).sort ?? "latest").toLowerCase();
+    const venue = await prisma.venue.findUnique({
+      where: { id: venueId },
+      select: {
+        id: true,
+        name: true,
+        baseColor: true
+      }
+    });
 
     const categories = await prisma.menuCategory.findMany({
       where: {
@@ -165,6 +174,11 @@ export async function registerPublicRoutes(app: FastifyInstance) {
       data: {
         venueId,
         sort,
+        venue: {
+          id: venue?.id ?? venueId,
+          name: venue?.name ?? "",
+          baseColor: venue?.baseColor ?? null
+        },
         categories: categories.map((category) => ({
           id: category.id,
           name: category.name,

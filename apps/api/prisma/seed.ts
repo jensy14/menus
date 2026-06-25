@@ -22,25 +22,31 @@ async function main() {
 
   const restaurant = await prisma.venue.upsert({
     where: { id: "venue_sunset_kitchen" },
-    update: {},
+    update: {
+      baseColor: botanaBrand.colors.red
+    },
     create: {
       id: "venue_sunset_kitchen",
       tenantId: tenant.id,
       kind: "restaurant" satisfies VenueKind,
       name: botanaBrand.venueName,
-      city: botanaBrand.city
+      city: botanaBrand.city,
+      baseColor: botanaBrand.colors.red
     }
   });
 
   const foodpark = await prisma.venue.upsert({
     where: { id: "venue_sunset_foodpark" },
-    update: {},
+    update: {
+      baseColor: botanaBrand.colors.red
+    },
     create: {
       id: "venue_sunset_foodpark",
       tenantId: tenant.id,
       kind: "foodpark" satisfies VenueKind,
       name: "Botana Food Park",
-      city: botanaBrand.city
+      city: botanaBrand.city,
+      baseColor: botanaBrand.colors.red
     }
   });
 

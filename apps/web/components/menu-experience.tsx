@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { botanaBrand, getBotanaCategoryVisual, getBotanaItemVisual } from "@menus/shared";
 import {
   addCartItem,
@@ -53,16 +53,23 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const [likesByItem, setLikesByItem] = useState<Record<string, number>>(
     Object.fromEntries(initialMenu.items.map((item) => [item.id, item.likes]))
   );
+  const [likedItemIds, setLikedItemIds] = useState<string[]>([]);
   const [activeMediaByItem, setActiveMediaByItem] = useState<Record<string, number>>({});
   const touchStartX = useRef<Record<string, number>>({});
   const noteSaveTimers = useRef<Record<string, number>>({});
   const cartRef = useRef<CartLine[]>([]);
   const isBotanaDemo = venue.id === botanaBrand.venueId;
+  const restaurantAccent = initialMenu.venue?.baseColor ?? venue.baseColor ?? botanaBrand.colors.red;
+  const accentStyle = { ["--restaurant-accent" as string]: restaurantAccent } as CSSProperties;
 
   const displayCategories = [
     {
       id: "all",
       displayName: "TODAS"
+    },
+    {
+      id: "top-liked",
+      displayName: "TOP LIKES"
     },
     ...initialMenu.categories.map((category, index) => {
       const visual = isBotanaDemo ? getBotanaCategoryVisual(category.name, index) : null;
@@ -106,8 +113,29 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     };
   });
 
+  const visibleItems = displayItems
+    .filter((item) => (activeCategory === "all" || activeCategory === "top-liked" ? true : item.categoryId === activeCategory))
+    .sort((left, right) => {
+      if (activeCategory === "top-liked") {
+        if (right.displayLikes !== left.displayLikes) {
+          return right.displayLikes - left.displayLikes;
+        }
+
+        return right.ordersCount - left.ordersCount;
+      }
+
+      return 0;
+    });
+
   const displayItemById = new Map(displayItems.map((item) => [item.id, item] as const));
   const selectedItem = selectedItemId ? displayItemById.get(selectedItemId) ?? null : null;
+
+  function getCategoryButtonClassName(categoryId: string) {
+    const compact = categoryId === "all" || categoryId === "top-liked";
+    const active = activeCategory === categoryId;
+
+    return ["story", compact ? "story-compact" : "", active ? "story-active" : ""].filter(Boolean).join(" ");
+  }
 
   function mapCartItems(items: CartItemResponse[]) {
     return items.map((item) => {
@@ -199,6 +227,23 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   useEffect(() => {
     cartRef.current = cart;
   }, [cart]);
+
+  useEffect(() => {
+    const storageKey = `menus-liked:${code}`;
+    const stored = window.localStorage.getItem(storageKey);
+    if (!stored) {
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(stored) as string[];
+      if (Array.isArray(parsed)) {
+        setLikedItemIds(parsed);
+      }
+    } catch {
+      window.localStorage.removeItem(storageKey);
+    }
+  }, [code]);
 
   useEffect(() => {
     const storageKey = `menus-session:${code}`;
@@ -507,6 +552,15 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     try {
       const response = await likeMenuItem(sessionId, itemId);
       setLikesByItem((current) => ({ ...current, [itemId]: response.likes }));
+      setLikedItemIds((current) => {
+        if (current.includes(itemId)) {
+          return current;
+        }
+
+        const next = [...current, itemId];
+        window.localStorage.setItem(`menus-liked:${code}`, JSON.stringify(next));
+        return next;
+      });
     } catch (error) {
       setNotice({
         tone: "error",
@@ -539,7 +593,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   }
 
   return (
-    <main className="menu-shell">
+    <main className="menu-shell" style={accentStyle}>
       <section className="menu-topbar">
         <img className="menu-topbar-logo" src={botanaBrand.assets.mark} alt="Botana" />
         <div className="menu-topbar-actions">
@@ -582,7 +636,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
         {displayCategories.map((category) => (
           <button
             key={category.id}
-            className={activeCategory === category.id ? "story story-active" : "story"}
+            className={getCategoryButtonClassName(category.id)}
             onClick={() => setActiveCategory(category.id)}
           >
             <span>{category.displayName}</span>
@@ -592,11 +646,10 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
 
       <section className="menu-layout">
         <div className="feed feed-menu">
-          {displayItems
-            .filter((item) => (activeCategory === "all" ? true : item.categoryId === activeCategory))
-            .map((item) => {
+          {visibleItems.map((item) => {
               const activeMediaIndex = getActiveMediaIndex(item.id, item.displayMedia.length);
               const primaryMedia = item.displayMedia[activeMediaIndex];
+              const isLiked = likedItemIds.includes(item.id);
 
               return (
                 <article
@@ -675,14 +728,19 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                       <div className="post-inline-actions">
                         <button
                           type="button"
-                          className="post-icon-button"
+                          className={isLiked ? "post-icon-button is-liked" : "post-icon-button"}
                           aria-label={`Dar like a ${item.displayName}`}
+                          aria-pressed={isLiked}
                           onClick={(event) => {
                             event.stopPropagation();
                             void handleLike(item.id);
                           }}
                         >
-                          <span aria-hidden="true">♥</span>
+                          <span aria-hidden="true">
+                            <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                              <path d="M12 20.2 4.9 13.6a4.8 4.8 0 0 1 6.8-6.8L12 7.2l.3-.4a4.8 4.8 0 0 1 6.8 6.8L12 20.2Z" />
+                            </svg>
+                          </span>
                           <small>{item.displayLikes}</small>
                         </button>
                         <button
@@ -694,7 +752,11 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                             void handleShare(item.id, item.displayName);
                           }}
                         >
-                          <span aria-hidden="true">↗</span>
+                          <span aria-hidden="true">
+                            <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                              <path d="M14 3a1 1 0 0 1 1 1v5.1a1 1 0 1 1-2 0V6.4l-6.3 6.3a1 1 0 0 1-1.4-1.4L11.6 5H8.9a1 1 0 1 1 0-2H14Zm-9 8.5a2.5 2.5 0 0 1 2.5-2.5h1.8a1 1 0 1 1 0 2H7.5a.5.5 0 0 0-.5.5v6a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5v-1.8a1 1 0 1 1 2 0v1.8a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 17.5v-6Z" />
+                            </svg>
+                          </span>
                         </button>
                       </div>
                       <span className="post-summary-chip">{item.displayCalories ?? 0} cal</span>

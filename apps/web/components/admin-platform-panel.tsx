@@ -69,6 +69,7 @@ type VenueDraft = {
   kind: "restaurant" | "foodpark";
   name: string;
   city: string;
+  baseColor: string;
 };
 
 type SubscriptionDraft = {
@@ -103,7 +104,8 @@ function createVenueDraft(
       parentId: venue.parentId ?? "",
       kind: venue.kind,
       name: venue.name,
-      city: venue.city ?? ""
+      city: venue.city ?? "",
+      baseColor: venue.baseColor ?? "#C00310"
     };
   }
 
@@ -112,7 +114,8 @@ function createVenueDraft(
     parentId: "",
     kind: "restaurant",
     name: "",
-    city: "Santo Domingo"
+    city: "Santo Domingo",
+    baseColor: "#C00310"
   };
 }
 
@@ -332,7 +335,8 @@ export function AdminPlatformPanel({ data }: AdminPlatformPanelProps) {
             parentId: venueDraft.parentId || null,
             kind: venueDraft.kind,
             name: venueDraft.name,
-            city: venueDraft.city || null
+            city: venueDraft.city || null,
+            baseColor: venueDraft.baseColor || null
           }),
         "Venue creado"
       );
@@ -351,7 +355,8 @@ export function AdminPlatformPanel({ data }: AdminPlatformPanelProps) {
           parentId: venueDraft.parentId || null,
           kind: venueDraft.kind,
           name: venueDraft.name,
-          city: venueDraft.city || null
+          city: venueDraft.city || null,
+          baseColor: venueDraft.baseColor || null
         }),
       "Venue actualizado"
     );
@@ -903,6 +908,30 @@ export function AdminPlatformPanel({ data }: AdminPlatformPanelProps) {
                   disabled={!venueEditing}
                 />
               </label>
+
+              <div className="admin-field-grid">
+                <label className="admin-field">
+                  <span>Color base</span>
+                  <input
+                    className="admin-input admin-input-color"
+                    type="color"
+                    value={/^#[0-9A-F]{6}$/i.test(venueDraft.baseColor) ? venueDraft.baseColor : "#C00310"}
+                    onChange={(event) => setVenueDraft((current) => ({ ...current, baseColor: event.target.value.toUpperCase() }))}
+                    disabled={!venueEditing}
+                  />
+                </label>
+
+                <label className="admin-field">
+                  <span>Hex</span>
+                  <input
+                    className="admin-input"
+                    value={venueDraft.baseColor}
+                    onChange={(event) => setVenueDraft((current) => ({ ...current, baseColor: event.target.value.toUpperCase() }))}
+                    disabled={!venueEditing}
+                    placeholder="#C00310"
+                  />
+                </label>
+              </div>
 
               <div className="admin-detail-actions">
                 {!venueEditing ? (

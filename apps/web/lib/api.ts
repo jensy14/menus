@@ -50,6 +50,7 @@ type Venue = {
   name: string;
   kind: "restaurant" | "foodpark";
   city: string | null;
+  baseColor?: string | null;
 };
 
 type Table = {
@@ -68,6 +69,11 @@ export type QrLookupResponse = {
 export type VenueMenuResponse = {
   venueId: string;
   sort: string;
+  venue?: {
+    id: string;
+    name: string;
+    baseColor: string | null;
+  };
   categories: MenuCategory[];
   items: MenuItem[];
 };
@@ -241,6 +247,7 @@ export type AdminPlatformResponse = {
     kind: "restaurant" | "foodpark";
     name: string;
     city: string | null;
+    baseColor: string | null;
     createdAt: string;
     updatedAt: string;
     areasCount: number;
@@ -604,6 +611,7 @@ export async function updateAdminVenue(
     kind?: "restaurant" | "foodpark";
     name?: string;
     city?: string | null;
+    baseColor?: string | null;
   },
   headers?: HeadersInit
 ) {
@@ -614,6 +622,7 @@ export async function updateAdminVenue(
     kind: "restaurant" | "foodpark";
     name: string;
     city: string | null;
+    baseColor: string | null;
   }>(
     `/v1/admin/platform/venues/${encodeURIComponent(venueId)}`,
     {
@@ -639,10 +648,25 @@ export async function createAdminTenant(
 }
 
 export async function createAdminVenue(
-  body: { tenantId: string; parentId?: string | null; kind: "restaurant" | "foodpark"; name: string; city?: string | null },
+  body: {
+    tenantId: string;
+    parentId?: string | null;
+    kind: "restaurant" | "foodpark";
+    name: string;
+    city?: string | null;
+    baseColor?: string | null;
+  },
   headers?: HeadersInit
 ) {
-  return request<{ id: string; tenantId: string; parentId: string | null; kind: "restaurant" | "foodpark"; name: string; city: string | null }>(
+  return request<{
+    id: string;
+    tenantId: string;
+    parentId: string | null;
+    kind: "restaurant" | "foodpark";
+    name: string;
+    city: string | null;
+    baseColor: string | null;
+  }>(
     "/v1/admin/platform/venues",
     {
       method: "POST",

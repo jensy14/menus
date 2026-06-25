@@ -81,6 +81,7 @@ model Venue {
   kind        VenueKind
   name        String
   city        String?
+  baseColor   String?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
   tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)

@@ -61,6 +61,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [pendingCartItemId, setPendingCartItemId] = useState<string | null>(null);
+  const [activeMediaByItem, setActiveMediaByItem] = useState<Record<string, number>>({});
   const [isPending, startTransition] = useTransition();
   const noteSaveTimers = useRef<Record<string, number>>({});
   const cartRef = useRef<CartLine[]>([]);
@@ -256,6 +257,53 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const cartItems = cart.reduce((count, item) => count + item.quantity, 0);
   const cartTotal = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   const estimatedMinutes = cart.length === 0 ? 0 : Math.max(...cart.map((item) => item.etaMinutes));
+
+  function getActiveMediaIndex(itemId: string, totalMedia: number) {
+    const currentIndex = activeMediaByItem[itemId] ?? 0;
+    if (totalMedia <= 0) {
+      return 0;
+    }
+
+    return Math.min(currentIndex, totalMedia - 1);
+  }
+
+  function setActiveMedia(itemId: string, nextIndex: number, totalMedia: number) {
+    if (totalMedia <= 0) {
+      return;
+    }
+
+    const normalizedIndex = ((nextIndex % totalMedia) + totalMedia) % totalMedia;
+    setActiveMediaByItem((current) => ({ ...current, [itemId]: normalizedIndex }));
+  }
+
+  function renderMediaAsset(
+    media: { type: string; src: string; alt: string } | undefined,
+    fallbackAlt: string,
+    loading: "eager" | "lazy",
+    mode: "main" | "thumb" = "main"
+  ) {
+    if (!media) {
+      return (
+        <div className="media-placeholder">
+          <strong>{fallbackAlt}</strong>
+        </div>
+      );
+    }
+
+    if (media.type === "video") {
+      if (mode === "thumb") {
+        return <video className="media-image" playsInline muted preload="metadata" src={media.src} />;
+      }
+
+      return (
+        <video className="media-image" controls playsInline preload="metadata">
+          <source src={media.src} />
+        </video>
+      );
+    }
+
+    return <img className="media-image" src={media.src} alt={media.alt || fallbackAlt} loading={loading} />;
+  }
 
   async function refreshMenu(nextSort: "latest" | "popular") {
     if (nextSort === sort) {
@@ -616,46 +664,65 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
             .map((item) => (
               <article key={item.id} className="post post-menu">
                 {(() => {
-                  const primaryMedia = item.displayMedia[0];
+                  const activeMediaIndex = getActiveMediaIndex(item.id, item.displayMedia.length);
+                  const primaryMedia = item.displayMedia[activeMediaIndex];
 
                   return (
                     <>
                       <div className="post-media">
                         <div className="media-badge">{item.displayBadge}</div>
-                        <div
-                          className="media-frame media-frame-main"
-                          aria-label={`${item.displayName} media`}
-                        >
-                          {primaryMedia && primaryMedia.type === "video" ? (
-                            <video className="media-image" controls playsInline preload="metadata">
-                              <source src={primaryMedia.src} />
-                            </video>
-                          ) : (
-                            <img
-                              className="media-image"
-                              src={primaryMedia?.src ?? ""}
-                              alt={primaryMedia?.alt ?? item.displayName}
-                              loading="eager"
-                            />
-                          )}
+                        <div className="media-carousel" aria-label={`${item.displayName} media`}>
+                          <div className="media-frame media-frame-main">
+                            {renderMediaAsset(primaryMedia, item.displayName, "eager", "main")}
+                            {item.displayMedia.length > 1 ? (
+                              <>
+                                <button
+                                  className="media-carousel-control media-carousel-control-prev"
+                                  type="button"
+                                  aria-label={`Ver media anterior de ${item.displayName}`}
+                                  onClick={() =>
+                                    setActiveMedia(item.id, activeMediaIndex - 1, item.displayMedia.length)
+                                  }
+                                >
+                                  ‹
+                                </button>
+                                <button
+                                  className="media-carousel-control media-carousel-control-next"
+                                  type="button"
+                                  aria-label={`Ver media siguiente de ${item.displayName}`}
+                                  onClick={() =>
+                                    setActiveMedia(item.id, activeMediaIndex + 1, item.displayMedia.length)
+                                  }
+                                >
+                                  ›
+                                </button>
+                                <div className="media-carousel-counter">
+                                  {activeMediaIndex + 1}/{item.displayMedia.length}
+                                </div>
+                              </>
+                            ) : null}
+                          </div>
                         </div>
                         {item.displayMedia.length > 1 ? (
                           <div className="media-strip" aria-label={`${item.displayName} galería`}>
-                            {item.displayMedia.slice(1).map((media, index) => (
-                              <div key={`${item.id}-${index}`} className="media-frame media-frame-mini">
-                                {media.type === "video" ? (
-                                  <video className="media-image" controls playsInline preload="metadata">
-                                    <source src={media.src} />
-                                  </video>
-                                ) : (
-                                  <img
-                                    className="media-image"
-                                    src={media.src}
-                                    alt={media.alt}
-                                    loading="lazy"
-                                  />
-                                )}
-                              </div>
+                            {item.displayMedia.map((media, index) => (
+                              <button
+                                key={`${item.id}-${index}`}
+                                type="button"
+                                className={
+                                  index === activeMediaIndex
+                                    ? "media-frame media-frame-mini media-frame-thumb is-active"
+                                    : "media-frame media-frame-mini media-frame-thumb"
+                                }
+                                aria-label={`Ver media ${index + 1} de ${item.displayName}`}
+                                aria-pressed={index === activeMediaIndex}
+                                onClick={() => setActiveMedia(item.id, index, item.displayMedia.length)}
+                              >
+                                {renderMediaAsset(media, item.displayName, "lazy", "thumb")}
+                                <span className="media-frame-thumb-badge">
+                                  {media.type === "video" ? "Video" : `Foto ${index + 1}`}
+                                </span>
+                              </button>
                             ))}
                           </div>
                         ) : null}

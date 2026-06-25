@@ -327,6 +327,7 @@ h1 {
 }
 
 .media-frame {
+  position: relative;
   min-height: 240px;
   border-radius: 20px;
   background:
@@ -355,6 +356,10 @@ h1 {
   padding-bottom: 2px;
 }
 
+.media-carousel {
+  display: grid;
+}
+
 .media-frame-mini {
   min-height: 160px;
 }
@@ -368,6 +373,69 @@ h1 {
   height: 100%;
   display: block;
   object-fit: cover;
+}
+
+.media-carousel-control {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(16, 19, 22, 0.72);
+  color: white;
+  font-size: 1.65rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+}
+
+.media-carousel-control-prev {
+  left: 14px;
+}
+
+.media-carousel-control-next {
+  right: 14px;
+}
+
+.media-carousel-counter {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(16, 19, 22, 0.72);
+  color: white;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.media-frame-thumb {
+  padding: 0;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.media-frame-thumb.is-active {
+  border-color: rgba(192, 3, 16, 0.68);
+  box-shadow: 0 0 0 4px rgba(192, 3, 16, 0.12);
+}
+
+.media-frame-thumb-badge {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(16, 19, 22, 0.68);
+  color: white;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .post-body {

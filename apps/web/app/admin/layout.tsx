@@ -1,11 +1,11 @@
-import { Manrope } from "next/font/google";
+import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 
-const manrope = Manrope({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--admin-font-sans"
+  variable: "--font-admin"
 });
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return <div className={manrope.className}>{children}</div>;
+  return <div className={inter.variable}>{children}</div>;
 }

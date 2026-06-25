@@ -39,39 +39,155 @@ export function AdminDashboard({ overview, menu, areas, tables, kitchen, team }:
   const topLiked = [...menuItems].sort((left, right) => right.likes - left.likes).slice(0, 3);
   const topSold = [...menuItems].sort((left, right) => right.ordersCount - left.ordersCount).slice(0, 3);
   const lowSold = [...menuItems].sort((left, right) => left.ordersCount - right.ordersCount).slice(0, 3);
+  const activeOrders = kitchen?.summary.totalActive ?? overview?.openOrders ?? 0;
+  const queueMinutes = kitchen?.summary.averageQueueMinutes ?? overview?.averagePrepMinutes ?? 0;
+  const healthState =
+    (overview?.openWaiterRequests ?? 0) > 0
+      ? {
+          label: "Requiere atención",
+          detail: `${overview?.openWaiterRequests ?? 0} solicitudes pendientes`,
+          tone: "warning"
+        }
+      : {
+          label: "Sin incidencias",
+          detail: "No hay solicitudes bloqueando operación",
+          tone: "success"
+        };
 
   const summaryCards = [
-    { label: "Órdenes abiertas", value: overview?.openOrders ?? 0 },
-    { label: "Ventas de hoy", value: overview ? formatMoney(overview.todaySales) : formatMoney(0) },
-    { label: "Mesas activas", value: overview?.activeTables ?? 0 },
-    { label: "ETA promedio", value: `${overview?.averagePrepMinutes ?? 0} min` },
-    { label: "Likes", value: overview?.likesCount ?? 0 },
-    { label: "Solicitudes", value: overview?.openWaiterRequests ?? 0 }
+    {
+      label: "Ventas de hoy",
+      value: overview ? formatMoney(overview.todaySales) : formatMoney(0),
+      detail: `${activeOrders} órdenes activas`
+    },
+    {
+      label: "Mesas activas",
+      value: overview?.activeTables ?? 0,
+      detail: `${currentTables.length} mesas registradas`
+    },
+    {
+      label: "ETA promedio",
+      value: `${overview?.averagePrepMinutes ?? 0} min`,
+      detail: `Cola estimada de ${queueMinutes} min`
+    },
+    {
+      label: "Likes",
+      value: overview?.likesCount ?? 0,
+      detail: `${menuItems.length} platos en catálogo`
+    },
+    {
+      label: "Solicitudes",
+      value: overview?.openWaiterRequests ?? 0,
+      detail: healthState.detail
+    },
+    {
+      label: "Equipo",
+      value: currentTeam.length,
+      detail: "Usuarios con acceso al panel"
+    }
   ];
 
   const quickLinks = [
-    { href: "/admin/menu", title: "Menú", body: `${categories.length} categorías cargadas.` },
-    { href: "/admin/spaces", title: "Áreas y mesas", body: `${currentAreas.length} áreas y ${currentTables.length} mesas.` },
-    { href: "/admin/operations", title: "Operación", body: `${kitchen?.summary.totalActive ?? 0} órdenes activas en cocina.` },
-    { href: "/admin/team", title: "Equipo", body: `${currentTeam.length} usuarios del panel.` }
+    {
+      href: "/admin/menu",
+      title: "Menú",
+      body: `${categories.length} categorías y ${menuItems.length} platos listos para editar.`,
+      meta: "Gestionar catálogo"
+    },
+    {
+      href: "/admin/spaces",
+      title: "Áreas y mesas",
+      body: `${currentAreas.length} áreas y ${currentTables.length} mesas configuradas.`,
+      meta: "Revisar distribución"
+    },
+    {
+      href: "/admin/operations",
+      title: "Operación",
+      body: `${activeOrders} órdenes activas y ${kitchen?.waiterRequests.length ?? 0} solicitudes vivas.`,
+      meta: "Abrir cocina"
+    },
+    {
+      href: "/admin/team",
+      title: "Equipo",
+      body: `${currentTeam.length} usuarios con acceso y roles disponibles.`,
+      meta: "Administrar accesos"
+    }
+  ];
+
+  const overviewCells = [
+    {
+      label: "Estado",
+      value: activeOrders > 0 ? "Operando" : "En espera",
+      detail: `${overview?.openOrders ?? 0} órdenes abiertas`
+    },
+    {
+      label: "Catálogo",
+      value: `${categories.length} categorías`,
+      detail: `${menuItems.length} platos activos`
+    },
+    {
+      label: "Cocina",
+      value: `${activeOrders}`,
+      detail: "órdenes activas"
+    },
+    {
+      label: "Equipo",
+      value: `${currentTeam.length}`,
+      detail: "usuarios del panel"
+    },
+    {
+      label: "Salud",
+      value: healthState.label,
+      detail: healthState.detail,
+      tone: healthState.tone
+    }
   ];
 
   return (
     <div className="admin-content">
       <section className="admin-section">
-        <div className="admin-section-head">
-          <div>
-            <p className="admin-section-kicker">Resumen</p>
-            <h2>Operación del día</h2>
-          </div>
-          <span className="admin-status-chip">Listo para operar</span>
-        </div>
+        <article className="admin-overview-panel">
+          <div className="admin-overview-hero">
+            <div>
+              <p className="admin-section-kicker">Resumen</p>
+              <h2>Centro de control</h2>
+              <p className="admin-overview-copy">
+                Un dashboard más claro para seguir la operación del día, priorizar acciones y entrar rápido a cada módulo.
+              </p>
+            </div>
 
+            <div className="admin-overview-actions">
+              <Link className="admin-button admin-button-primary" href="/admin/operations">
+                Abrir operación
+              </Link>
+              <Link className="admin-button admin-button-secondary" href="/admin/menu">
+                Editar menú
+              </Link>
+            </div>
+          </div>
+
+          <div className="admin-overview-grid">
+            {overviewCells.map((cell) => (
+              <article
+                key={cell.label}
+                className={`admin-overview-cell${cell.tone ? ` is-${cell.tone}` : ""}`}
+              >
+                <span>{cell.label}</span>
+                <strong>{cell.value}</strong>
+                <p>{cell.detail}</p>
+              </article>
+            ))}
+          </div>
+        </article>
+      </section>
+
+      <section className="admin-section">
         <div className="admin-summary-grid">
           {summaryCards.map((card) => (
             <article key={card.label} className="admin-summary-card">
               <span>{card.label}</span>
               <strong>{card.value}</strong>
+              <p>{card.detail}</p>
             </article>
           ))}
         </div>
@@ -81,8 +197,11 @@ export function AdminDashboard({ overview, menu, areas, tables, kitchen, team }:
         <div className="admin-section-head">
           <div>
             <p className="admin-section-kicker">Accesos</p>
-            <h2>Vistas del panel</h2>
+            <h2>Módulos principales</h2>
           </div>
+          <span className={`admin-status-chip${healthState.tone === "warning" ? " is-warning" : ""}`}>
+            {healthState.label}
+          </span>
         </div>
 
         <div className="admin-link-grid">
@@ -90,6 +209,7 @@ export function AdminDashboard({ overview, menu, areas, tables, kitchen, team }:
             <Link key={item.href} href={item.href} className="admin-link-card">
               <strong>{item.title}</strong>
               <p>{item.body}</p>
+              <span className="admin-link-meta">{item.meta}</span>
             </Link>
           ))}
         </div>

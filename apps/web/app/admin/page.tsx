@@ -34,9 +34,9 @@ export default async function AdminPage() {
       session={session}
       restaurantName="Menus · Botana"
       activeSection="overview"
-      eyebrow="Console / Plataforma"
-      title="Administración profesional"
-      subtitle="Botana es el restaurante dentro de Menus. Cada módulo ahora vive en su propia vista."
+      eyebrow="Overview / Control central"
+      title="Dashboard administrativo"
+      subtitle="Vista central para monitorear operación, catálogo y equipo con una lectura rápida y limpia."
     >
       <AdminDashboard overview={overview} menu={menu} areas={areas} tables={tables} kitchen={kitchen} team={team} />
     </AdminShell>

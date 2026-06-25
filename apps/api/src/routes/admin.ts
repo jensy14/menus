@@ -1112,6 +1112,52 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     };
   });
 
+  app.delete("/v1/admin/tables/:tableId", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { tableId } = request.params as { tableId: string };
+    const existing = await prisma.table.findUnique({
+      where: { id: tableId },
+      include: {
+        sessions: {
+          where: { endedAt: null },
+          take: 1
+        },
+        orders: {
+          take: 1
+        }
+      }
+    });
+
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Table not found" });
+    }
+
+    const venueId = resolveVenueScope(session, existing.venueId);
+    if (venueId !== existing.venueId) {
+      return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    if (existing.sessions.length > 0 || existing.orders.length > 0) {
+      return reply.code(400).send({
+        success: false,
+        error: "La mesa tiene historial activo y no se puede eliminar"
+      });
+    }
+
+    await prisma.table.delete({ where: { id: tableId } });
+
+    return {
+      success: true,
+      data: {
+        id: tableId
+      }
+    };
+  });
+
   app.get("/v1/admin/menu", async (request, reply) => {
     const session = await requireAdminSession(request, reply);
     if (!session) {
@@ -1390,6 +1436,33 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         email: updated.email,
         role: updated.role,
         active: updated.active
+      }
+    };
+  });
+
+  app.delete("/v1/admin/team/:memberId", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { memberId } = request.params as { memberId: string };
+    const existing = await prisma.adminMember.findUnique({ where: { id: memberId } });
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Team member not found" });
+    }
+
+    const venueId = resolveVenueScope(session, existing.venueId ?? undefined);
+    if (venueId !== existing.venueId) {
+      return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    await prisma.adminMember.delete({ where: { id: memberId } });
+
+    return {
+      success: true,
+      data: {
+        id: memberId
       }
     };
   });
@@ -1704,6 +1777,34 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         venueId: updated.venueId,
         name: updated.name,
         order: updated.order
+      }
+    };
+  });
+
+  app.delete("/v1/admin/areas/:areaId", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { areaId } = request.params as { areaId: string };
+    const existing = await prisma.area.findUnique({ where: { id: areaId } });
+
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Area not found" });
+    }
+
+    const venueId = resolveVenueScope(session, existing.venueId);
+    if (venueId !== existing.venueId) {
+      return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    await prisma.area.delete({ where: { id: areaId } });
+
+    return {
+      success: true,
+      data: {
+        id: areaId
       }
     };
   });

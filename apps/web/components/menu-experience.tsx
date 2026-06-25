@@ -525,14 +525,21 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                 <h1>{displayVenueName}</h1>
               </div>
             </div>
-            <button className="cart-trigger" onClick={() => setIsCartOpen(true)}>
+            <button
+              className="cart-trigger"
+              type="button"
+              aria-label={`Abrir carrito con ${cartItems} productos`}
+              aria-haspopup="dialog"
+              aria-expanded={isCartOpen}
+              onClick={() => setIsCartOpen(true)}
+            >
               <span className="cart-trigger-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" role="presentation" focusable="false">
                   <path d="M6 6h15l-1.5 7.5H8.4L7.6 9H5.2L4.5 6H2V4h3.1a1 1 0 0 1 .97.76L6.5 6ZM8.8 15a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8.9 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z" />
                 </svg>
               </span>
               <span className="cart-trigger-label">Carrito</span>
-              <strong>{cartItems}</strong>
+              <strong className="cart-trigger-count">{cartItems}</strong>
             </button>
           </div>
           <p className="lede">

@@ -496,6 +496,16 @@ export async function updateAdminTable(
   );
 }
 
+export async function deleteAdminTable(tableId: string, headers?: HeadersInit) {
+  return request<{ id: string }>(
+    `/v1/admin/tables/${encodeURIComponent(tableId)}`,
+    {
+      method: "DELETE"
+    },
+    headers
+  );
+}
+
 export async function getAdminTables(
   venueId?: string,
   headers?: HeadersInit
@@ -556,6 +566,16 @@ export async function updateAdminTeamMember(
     {
       method: "PATCH",
       body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function deleteAdminTeamMember(memberId: string, headers?: HeadersInit) {
+  return request<{ id: string }>(
+    `/v1/admin/team/${encodeURIComponent(memberId)}`,
+    {
+      method: "DELETE"
     },
     headers
   );

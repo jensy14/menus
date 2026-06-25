@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import type { AdminTeamMember } from "../lib/api";
-import { createAdminTeamMember, updateAdminTeamMember } from "../lib/api";
+import {
+  createAdminTeamMember,
+  deleteAdminTeamMember,
+  updateAdminTeamMember
+} from "../lib/api";
 
 type AdminTeamPanelProps = {
   venueId: string;
@@ -21,6 +26,14 @@ const roleLabels: Record<AdminTeamMember["role"], string> = {
 
 const pageSizes = [10, 25, 50, 100];
 
+type TeamDraft = {
+  venueId: string | null;
+  name: string;
+  email: string;
+  role: AdminTeamMember["role"];
+  active: boolean;
+};
+
 function formatRole(role: AdminTeamMember["role"]) {
   return roleLabels[role] ?? role;
 }
@@ -38,46 +51,14 @@ function formatDate(value: string | null | undefined) {
   });
 }
 
-function formatDateTime(value: string | null | undefined) {
-  const date = new Date(value ?? "");
-  if (Number.isNaN(date.getTime())) {
-    return "Sin fecha";
-  }
-
-  return date.toLocaleString("es-DO", {
-    year: "numeric",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit"
-  });
-}
-
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
-type TeamDraft = {
-  venueId: string | null;
-  name: string;
-  email: string;
-  role: AdminTeamMember["role"];
-  active: boolean;
-};
-
-function createDraft(teamMember?: AdminTeamMember, venueId?: string): TeamDraft {
-  if (teamMember) {
+function createDraft(member?: AdminTeamMember, venueId?: string): TeamDraft {
+  if (member) {
     return {
-      venueId: teamMember.venueId,
-      name: teamMember.name,
-      email: teamMember.email,
-      role: teamMember.role,
-      active: teamMember.active
+      venueId: member.venueId,
+      name: member.name,
+      email: member.email,
+      role: member.role,
+      active: member.active
     };
   }
 
@@ -91,34 +72,30 @@ function createDraft(teamMember?: AdminTeamMember, venueId?: string): TeamDraft 
 }
 
 export function AdminTeamPanel({ venueId, team }: AdminTeamPanelProps) {
+  const router = useRouter();
   const currentTeam = team ?? [];
   const [isPending, startTransition] = useTransition();
-  const [toast, setToast] = useState("Gestiona usuarios, roles y accesos.");
+  const [toast, setToast] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | AdminTeamMember["role"]>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
-  const [mode, setMode] = useState<"list" | "create">("list");
-  const [selectedId, setSelectedId] = useState<string | null>(currentTeam[0]?.id ?? null);
-  const [draft, setDraft] = useState<TeamDraft>(createDraft(currentTeam[0], venueId));
-  const [isEditing, setIsEditing] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [mode, setMode] = useState<"create" | "edit">("edit");
+  const [selectedMember, setSelectedMember] = useState<AdminTeamMember | null>(null);
+  const [draft, setDraft] = useState<TeamDraft>(createDraft(undefined, venueId));
 
   useEffect(() => {
-    if (mode === "create") {
-      setDraft(createDraft(undefined, venueId));
-      setIsEditing(true);
+    if (!toast) {
       return;
     }
 
-    const selected = currentTeam.find((member) => member.id === selectedId) ?? currentTeam[0];
-    if (selected) {
-      setSelectedId(selected.id);
-      setDraft(createDraft(selected, venueId));
-      setIsEditing(false);
-    }
-  }, [currentTeam, mode, selectedId, venueId]);
+    const timer = window.setTimeout(() => setToast(""), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   const filteredTeam = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -140,8 +117,6 @@ export function AdminTeamPanel({ venueId, team }: AdminTeamPanelProps) {
   const totalPages = Math.max(1, Math.ceil(filteredTeam.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pagedTeam = filteredTeam.slice((safePage - 1) * pageSize, safePage * pageSize);
-  const selectedMember =
-    mode === "create" ? null : currentTeam.find((member) => member.id === selectedId) ?? filteredTeam[0] ?? null;
 
   useEffect(() => {
     if (page > totalPages) {
@@ -149,27 +124,43 @@ export function AdminTeamPanel({ venueId, team }: AdminTeamPanelProps) {
     }
   }, [page, totalPages]);
 
-  useEffect(() => {
-    if (mode === "list" && filteredTeam.length > 0 && !filteredTeam.some((member) => member.id === selectedId)) {
-      setSelectedId(filteredTeam[0].id);
-    }
-  }, [filteredTeam, mode, selectedId]);
-
-  async function runAction(action: string, task: () => Promise<unknown>, successMessage: string) {
+  async function runAction(
+    action: string,
+    task: () => Promise<unknown>,
+    successMessage: string,
+    afterSuccess?: () => void
+  ) {
     setSaving(action);
     setToast("Guardando cambios...");
 
     try {
       await task();
       setToast(successMessage);
+      afterSuccess?.();
       startTransition(() => {
-        window.location.reload();
+        router.refresh();
       });
     } catch (error) {
       setToast(error instanceof Error ? error.message : "No se pudo completar la acción");
     } finally {
       setSaving(null);
     }
+  }
+
+  function openCreateDialog() {
+    setMode("create");
+    setSelectedMember(null);
+    setDraft(createDraft(undefined, venueId));
+    setDeleteDialogOpen(false);
+    setDialogOpen(true);
+  }
+
+  function openEditDialog(member: AdminTeamMember) {
+    setMode("edit");
+    setSelectedMember(member);
+    setDraft(createDraft(member, venueId));
+    setDeleteDialogOpen(false);
+    setDialogOpen(true);
   }
 
   async function saveDraft() {
@@ -184,7 +175,10 @@ export function AdminTeamPanel({ venueId, team }: AdminTeamPanelProps) {
             role: draft.role,
             active: draft.active
           }),
-        "Usuario creado"
+        "Usuario creado",
+        () => {
+          setDialogOpen(false);
+        }
       );
       return;
     }
@@ -194,7 +188,7 @@ export function AdminTeamPanel({ venueId, team }: AdminTeamPanelProps) {
     }
 
     await runAction(
-      `update-${selectedMember.id}`,
+      `update-member-${selectedMember.id}`,
       () =>
         updateAdminTeamMember(selectedMember.id, {
           venueId: draft.venueId,
@@ -203,7 +197,27 @@ export function AdminTeamPanel({ venueId, team }: AdminTeamPanelProps) {
           role: draft.role,
           active: draft.active
         }),
-      "Usuario actualizado"
+      "Usuario actualizado",
+      () => {
+        setDialogOpen(false);
+      }
+    );
+  }
+
+  async function removeSelectedMember() {
+    if (!selectedMember) {
+      return;
+    }
+
+    await runAction(
+      `delete-member-${selectedMember.id}`,
+      () => deleteAdminTeamMember(selectedMember.id),
+      "Usuario eliminado",
+      () => {
+        setDeleteDialogOpen(false);
+        setDialogOpen(false);
+        setSelectedMember(null);
+      }
     );
   }
 
@@ -216,23 +230,16 @@ export function AdminTeamPanel({ venueId, team }: AdminTeamPanelProps) {
 
   return (
     <div className="admin-content">
+      {toast ? <div className="admin-toast console-toast">{toast}</div> : null}
+
       <section className="admin-section">
         <div className="admin-section-head admin-section-head-compact">
           <div>
             <p className="admin-section-kicker">Equipo</p>
             <h2>Usuarios y roles</h2>
-            <p className="admin-paragraph">Tabla profesional con búsqueda, filtros, paginación y detalle editable.</p>
+            <p className="admin-paragraph">Listado CRUD con alta, edición y eliminación en modal.</p>
           </div>
-          <button
-            className="admin-fab"
-            type="button"
-            onClick={() => {
-              setMode("create");
-              setDraft(createDraft(undefined, venueId));
-              setSelectedId(null);
-              setIsEditing(true);
-            }}
-          >
+          <button className="admin-fab" type="button" onClick={openCreateDialog}>
             <span>+</span>
             Nuevo usuario
           </button>
@@ -258,7 +265,7 @@ export function AdminTeamPanel({ venueId, team }: AdminTeamPanelProps) {
         </div>
       </section>
 
-      <section className="admin-crud-grid">
+      <section className="admin-crud-grid admin-crud-grid-single">
         <article className="admin-crud-card">
           <div className="admin-crud-toolbar">
             <label className="admin-crud-search">
@@ -333,22 +340,13 @@ export function AdminTeamPanel({ venueId, team }: AdminTeamPanelProps) {
                   pagedTeam.map((member) => (
                     <tr
                       key={member.id}
-                      className={member.id === selectedMember?.id ? "is-selected" : ""}
                       role="button"
                       tabIndex={0}
-                      onClick={() => {
-                        setMode("list");
-                        setSelectedId(member.id);
-                        setDraft(createDraft(member, venueId));
-                        setIsEditing(false);
-                      }}
+                      onClick={() => openEditDialog(member)}
                       onKeyDown={(event) => {
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
-                          setMode("list");
-                          setSelectedId(member.id);
-                          setDraft(createDraft(member, venueId));
-                          setIsEditing(false);
+                          openEditDialog(member);
                         }
                       }}
                     >
@@ -420,214 +418,155 @@ export function AdminTeamPanel({ venueId, team }: AdminTeamPanelProps) {
             </div>
           </div>
         </article>
+      </section>
 
-        <article className="admin-crud-detail">
-          <div className="admin-card-head">
-            <div>
-              <p className="admin-section-kicker">{mode === "create" ? "Nuevo usuario" : "Detalle"}</p>
-              <h3>{mode === "create" ? "Crear usuario" : selectedMember?.name ?? "Selecciona un usuario"}</h3>
-              <p className="admin-paragraph">
-                {mode === "create"
-                  ? "Asigna permisos al nuevo miembro del panel."
-                  : "Las acciones viven aquí, no en la tabla."}
-              </p>
+      {dialogOpen ? (
+        <div className="admin-modal-backdrop" role="presentation" onClick={() => setDialogOpen(false)}>
+          <section
+            className="admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="team-member-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="admin-card-head">
+              <div>
+                <p className="admin-section-kicker">{mode === "create" ? "Nuevo usuario" : "Editar usuario"}</p>
+                <h3 id="team-member-modal-title">
+                  {mode === "create" ? "Crear usuario" : selectedMember?.name ?? "Editar usuario"}
+                </h3>
+                <p className="admin-paragraph">Actualiza rol, estado y datos del acceso al panel.</p>
+              </div>
+              <button className="admin-button admin-button-secondary" type="button" onClick={() => setDialogOpen(false)}>
+                Cerrar
+              </button>
             </div>
 
-            {selectedMember ? (
-              <span className={`admin-status-chip ${selectedMember.active ? "is-success" : "is-muted"}`}>
-                {selectedMember.active ? "Activo" : "Inactivo"}
-              </span>
-            ) : null}
-          </div>
+            <div className="admin-detail-grid">
+              <section className="admin-detail-section">
+                <label className="admin-field">
+                  <span>Nombre completo</span>
+                  <input
+                    className="admin-input"
+                    value={draft.name}
+                    onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+                  />
+                </label>
 
-          {selectedMember || mode === "create" ? (
-            <>
-              <div className="admin-detail-hero">
-                <div className="admin-avatar admin-avatar-large">{getInitials((draft.name || selectedMember?.name) ?? "U")}</div>
-                <div>
-                  <strong>{draft.name || selectedMember?.name || "Nuevo usuario"}</strong>
-                  <p>{draft.email || selectedMember?.email || "Sin correo todavía"}</p>
-                  <p>{mode === "create" ? "Modo creación" : `Registrado ${formatDate(selectedMember?.createdAt ?? "")}`}</p>
-                </div>
-                <div className="admin-detail-actions">
-                  {!isEditing ? (
-                    <>
-                      <button className="admin-button admin-button-secondary" type="button" onClick={() => setIsEditing(true)}>
-                        Editar
-                      </button>
-                      {selectedMember ? (
-                        <button
-                          className="admin-button admin-button-ghost"
-                          type="button"
-                          onClick={() => {
-                            setDraft((current) => ({ ...current, active: !selectedMember.active }));
-                            setIsEditing(true);
-                          }}
-                        >
-                          {selectedMember.active ? "Anular" : "Reactivar"}
-                        </button>
-                      ) : null}
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        className="admin-button admin-button-secondary"
-                        type="button"
-                        onClick={() => {
-                          if (mode === "create") {
-                            setDraft(createDraft(undefined, venueId));
-                          } else if (selectedMember) {
-                            setDraft(createDraft(selectedMember, venueId));
-                            setIsEditing(false);
-                          }
-                        }}
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        className="admin-button admin-button-primary"
-                        type="button"
-                        onClick={() => void saveDraft()}
-                        disabled={saving === "create-member" || saving?.startsWith("update-")}
-                      >
-                        {isPending || saving === "create-member" || saving?.startsWith("update-")
-                          ? "Guardando..."
-                          : "Guardar cambios"}
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
+                <label className="admin-field">
+                  <span>Correo</span>
+                  <input
+                    className="admin-input"
+                    type="email"
+                    value={draft.email}
+                    onChange={(event) => setDraft((current) => ({ ...current, email: event.target.value }))}
+                  />
+                </label>
+              </section>
 
-              <div className="admin-detail-grid">
-                <section className="admin-detail-section">
-                  <div className="admin-card-head">
-                    <div>
-                      <p className="admin-section-kicker">Información general</p>
-                      <h4>Datos del usuario</h4>
-                    </div>
-                  </div>
-
+              <section className="admin-detail-section">
+                <div className="admin-field-grid">
                   <label className="admin-field">
-                    <span>Nombre completo</span>
-                    <input
-                      className="admin-input"
-                      value={draft.name}
-                      onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
-                      disabled={!isEditing}
-                    />
+                    <span>Rol</span>
+                    <select
+                      className="admin-select"
+                      value={draft.role}
+                      onChange={(event) =>
+                        setDraft((current) => ({ ...current, role: event.target.value as AdminTeamMember["role"] }))
+                      }
+                    >
+                      {Object.entries(roleLabels).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
                   </label>
 
                   <label className="admin-field">
-                    <span>Correo</span>
-                    <input
-                      className="admin-input"
-                      type="email"
-                      value={draft.email}
-                      onChange={(event) => setDraft((current) => ({ ...current, email: event.target.value }))}
-                      disabled={!isEditing}
-                    />
+                    <span>Estado</span>
+                    <select
+                      className="admin-select"
+                      value={draft.active ? "active" : "inactive"}
+                      onChange={(event) =>
+                        setDraft((current) => ({ ...current, active: event.target.value === "active" }))
+                      }
+                    >
+                      <option value="active">Activo</option>
+                      <option value="inactive">Inactivo</option>
+                    </select>
                   </label>
-
-                  <div className="admin-field-grid">
-                    <label className="admin-field">
-                      <span>Rol</span>
-                      <select
-                        className="admin-select"
-                        value={draft.role}
-                        onChange={(event) =>
-                          setDraft((current) => ({ ...current, role: event.target.value as AdminTeamMember["role"] }))
-                        }
-                        disabled={!isEditing}
-                      >
-                        {Object.entries(roleLabels).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="admin-field">
-                      <span>Estado</span>
-                      <select
-                        className="admin-select"
-                        value={draft.active ? "active" : "inactive"}
-                        onChange={(event) =>
-                          setDraft((current) => ({ ...current, active: event.target.value === "active" }))
-                        }
-                        disabled={!isEditing}
-                      >
-                        <option value="active">Activo</option>
-                        <option value="inactive">Inactivo</option>
-                      </select>
-                    </label>
-                  </div>
-
-                  <label className="admin-field">
-                    <span>Alcance</span>
-                    <input
-                      className="admin-input"
-                      value={draft.venueId ?? "Global / super admin"}
-                      disabled
-                    />
-                  </label>
-                </section>
-
-                <section className="admin-detail-section">
-                  <div className="admin-card-head">
-                    <div>
-                      <p className="admin-section-kicker">Resumen</p>
-                      <h4>Contexto del registro</h4>
-                    </div>
-                  </div>
-
-                  <dl className="admin-detail-summary">
-                    <div>
-                      <dt>Estado actual</dt>
-                      <dd>{draft.active ? "Activo" : "Inactivo"}</dd>
-                    </div>
-                    <div>
-                      <dt>Rol</dt>
-                      <dd>{formatRole(draft.role)}</dd>
-                    </div>
-                    <div>
-                      <dt>Creado</dt>
-                      <dd>{selectedMember ? formatDateTime(selectedMember.createdAt) : "Nuevo"}</dd>
-                    </div>
-                    <div>
-                      <dt>Actualizado</dt>
-                      <dd>{selectedMember ? formatDateTime(selectedMember.updatedAt) : "Pendiente"}</dd>
-                    </div>
-                  </dl>
-                </section>
-              </div>
-
-              <section className="admin-detail-history">
-                <div className="admin-card-head">
-                  <div>
-                    <p className="admin-section-kicker">Historial</p>
-                    <h4>Auditoría visual</h4>
-                  </div>
-                </div>
-
-                <div className="admin-timeline">
-                  <article>
-                    <strong>{selectedMember ? "Registro creado" : "Borrador"}</strong>
-                    <p>{selectedMember ? formatDateTime(selectedMember.createdAt) : "Todavía no se ha guardado."}</p>
-                  </article>
-                  <article>
-                    <strong>Última actualización</strong>
-                    <p>{selectedMember ? formatDateTime(selectedMember.updatedAt) : "Pendiente de guardar."}</p>
-                  </article>
                 </div>
               </section>
-            </>
-          ) : (
-            <div className="admin-empty-inline">Selecciona un usuario o crea uno nuevo.</div>
-          )}
-        </article>
-      </section>
+            </div>
+
+            <div className="admin-detail-actions">
+              {mode === "edit" && selectedMember ? (
+                <button
+                  className="admin-button admin-button-ghost"
+                  type="button"
+                  onClick={() => setDeleteDialogOpen(true)}
+                >
+                  Eliminar
+                </button>
+              ) : null}
+              <button className="admin-button admin-button-secondary" type="button" onClick={() => setDialogOpen(false)}>
+                Cancelar
+              </button>
+              <button
+                className="admin-button admin-button-primary"
+                type="button"
+                onClick={() => void saveDraft()}
+                disabled={saving === "create-member" || saving?.startsWith("update-member-")}
+              >
+                {isPending || saving === "create-member" || saving?.startsWith("update-member-")
+                  ? "Guardando..."
+                  : mode === "create"
+                    ? "Crear usuario"
+                    : "Guardar cambios"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {deleteDialogOpen && selectedMember ? (
+        <div className="admin-modal-backdrop" role="presentation" onClick={() => setDeleteDialogOpen(false)}>
+          <section
+            className="admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="team-member-delete-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="admin-card-head">
+              <div>
+                <p className="admin-section-kicker">Eliminar usuario</p>
+                <h3 id="team-member-delete-title">{selectedMember.name}</h3>
+                <p className="admin-paragraph">Esta acción elimina el acceso del usuario al panel.</p>
+              </div>
+            </div>
+
+            <div className="admin-detail-actions">
+              <button
+                className="admin-button admin-button-secondary"
+                type="button"
+                onClick={() => setDeleteDialogOpen(false)}
+              >
+                Cancelar
+              </button>
+              <button
+                className="admin-button admin-button-ghost"
+                type="button"
+                onClick={() => void removeSelectedMember()}
+                disabled={saving === `delete-member-${selectedMember.id}`}
+              >
+                {saving === `delete-member-${selectedMember.id}` ? "Eliminando..." : "Eliminar usuario"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }

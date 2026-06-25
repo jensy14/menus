@@ -1,8 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import type { AdminArea, AdminTable } from "../lib/api";
-import { createAdminArea, createAdminTable, updateAdminArea, updateAdminTable } from "../lib/api";
+import {
+  createAdminArea,
+  createAdminTable,
+  deleteAdminTable,
+  updateAdminArea,
+  updateAdminTable
+} from "../lib/api";
 
 type AdminSpacesPanelProps = {
   venueId: string;
@@ -11,6 +18,18 @@ type AdminSpacesPanelProps = {
 };
 
 const pageSizes = [10, 25, 50, 100];
+
+type TableDraft = {
+  label: string;
+  areaId: string | null;
+  code: string;
+  active: boolean;
+};
+
+type AreaDraft = {
+  name: string;
+  order: string;
+};
 
 function formatDateTime(value: string | null | undefined) {
   const date = new Date(value ?? "");
@@ -26,27 +45,6 @@ function formatDateTime(value: string | null | undefined) {
     minute: "2-digit"
   });
 }
-
-function getInitials(value: string) {
-  return value
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
-type TableDraft = {
-  label: string;
-  areaId: string | null;
-  code: string;
-  active: boolean;
-};
-
-type AreaDraft = {
-  name: string;
-  order: string;
-};
 
 function createTableDraft(table?: AdminTable): TableDraft {
   if (table) {
@@ -81,39 +79,35 @@ function createAreaDraft(area?: AdminArea): AreaDraft {
 }
 
 export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelProps) {
+  const router = useRouter();
   const currentAreas = areas ?? [];
   const currentTables = tables ?? [];
   const [isPending, startTransition] = useTransition();
-  const [toast, setToast] = useState("Gestiona áreas, mesas y códigos QR.");
+  const [toast, setToast] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [areaFilter, setAreaFilter] = useState<"all" | string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
-  const [selectedTableId, setSelectedTableId] = useState<string | null>(currentTables[0]?.id ?? null);
-  const [tableMode, setTableMode] = useState<"list" | "create">("list");
-  const [tableEditing, setTableEditing] = useState(false);
-  const [tableDraft, setTableDraft] = useState<TableDraft>(createTableDraft(currentTables[0]));
+  const [tableDialogOpen, setTableDialogOpen] = useState(false);
+  const [tableDeleteDialogOpen, setTableDeleteDialogOpen] = useState(false);
+  const [tableMode, setTableMode] = useState<"create" | "edit">("edit");
+  const [selectedTable, setSelectedTable] = useState<AdminTable | null>(null);
+  const [tableDraft, setTableDraft] = useState<TableDraft>(createTableDraft());
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(currentAreas[0]?.id ?? null);
   const [areaMode, setAreaMode] = useState<"list" | "create">("list");
   const [areaEditing, setAreaEditing] = useState(false);
   const [areaDraft, setAreaDraft] = useState<AreaDraft>(createAreaDraft(currentAreas[0]));
 
   useEffect(() => {
-    if (tableMode === "create") {
-      setTableDraft(createTableDraft());
-      setTableEditing(true);
+    if (!toast) {
       return;
     }
 
-    const selected = currentTables.find((table) => table.id === selectedTableId) ?? currentTables[0];
-    if (selected) {
-      setSelectedTableId(selected.id);
-      setTableDraft(createTableDraft(selected));
-      setTableEditing(false);
-    }
-  }, [currentTables, selectedTableId, tableMode]);
+    const timer = window.setTimeout(() => setToast(""), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     if (areaMode === "create") {
@@ -137,7 +131,8 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
         term.length === 0 ||
         table.label.toLowerCase().includes(term) ||
         table.code.toLowerCase().includes(term);
-      const matchesArea = areaFilter === "all" || (areaFilter === "none" ? table.areaId === null : table.areaId === areaFilter);
+      const matchesArea =
+        areaFilter === "all" || (areaFilter === "none" ? table.areaId === null : table.areaId === areaFilter);
       const matchesStatus =
         statusFilter === "all" ||
         (statusFilter === "active" ? table.active : !table.active);
@@ -148,7 +143,6 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
   const totalPages = Math.max(1, Math.ceil(filteredTables.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pagedTables = filteredTables.slice((safePage - 1) * pageSize, safePage * pageSize);
-  const selectedTable = tableMode === "create" ? null : currentTables.find((table) => table.id === selectedTableId) ?? filteredTables[0] ?? null;
   const selectedArea = areaMode === "create" ? null : currentAreas.find((area) => area.id === selectedAreaId) ?? currentAreas[0] ?? null;
 
   useEffect(() => {
@@ -157,27 +151,43 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
     }
   }, [page, totalPages]);
 
-  useEffect(() => {
-    if (tableMode === "list" && filteredTables.length > 0 && !filteredTables.some((table) => table.id === selectedTableId)) {
-      setSelectedTableId(filteredTables[0].id);
-    }
-  }, [filteredTables, selectedTableId, tableMode]);
-
-  async function runAction(action: string, task: () => Promise<unknown>, successMessage: string) {
+  async function runAction(
+    action: string,
+    task: () => Promise<unknown>,
+    successMessage: string,
+    afterSuccess?: () => void
+  ) {
     setSaving(action);
     setToast("Guardando cambios...");
 
     try {
       await task();
       setToast(successMessage);
+      afterSuccess?.();
       startTransition(() => {
-        window.location.reload();
+        router.refresh();
       });
     } catch (error) {
       setToast(error instanceof Error ? error.message : "No se pudo completar la acción");
     } finally {
       setSaving(null);
     }
+  }
+
+  function openCreateTableDialog() {
+    setTableMode("create");
+    setSelectedTable(null);
+    setTableDraft(createTableDraft());
+    setTableDeleteDialogOpen(false);
+    setTableDialogOpen(true);
+  }
+
+  function openEditTableDialog(table: AdminTable) {
+    setTableMode("edit");
+    setSelectedTable(table);
+    setTableDraft(createTableDraft(table));
+    setTableDeleteDialogOpen(false);
+    setTableDialogOpen(true);
   }
 
   async function saveTable() {
@@ -192,7 +202,10 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
             code: tableDraft.code || undefined,
             active: tableDraft.active
           }),
-        "Mesa creada"
+        "Mesa creada",
+        () => {
+          setTableDialogOpen(false);
+        }
       );
       return;
     }
@@ -210,7 +223,27 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
           code: tableDraft.code,
           active: tableDraft.active
         }),
-      "Mesa actualizada"
+      "Mesa actualizada",
+      () => {
+        setTableDialogOpen(false);
+      }
+    );
+  }
+
+  async function removeSelectedTable() {
+    if (!selectedTable) {
+      return;
+    }
+
+    await runAction(
+      `delete-table-${selectedTable.id}`,
+      () => deleteAdminTable(selectedTable.id),
+      "Mesa eliminada",
+      () => {
+        setTableDeleteDialogOpen(false);
+        setTableDialogOpen(false);
+        setSelectedTable(null);
+      }
     );
   }
 
@@ -224,7 +257,10 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
             name: areaDraft.name,
             order: Number(areaDraft.order)
           }),
-        "Área creada"
+        "Área creada",
+        () => {
+          setAreaMode("list");
+        }
       );
       return;
     }
@@ -240,7 +276,10 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
           name: areaDraft.name,
           order: Number(areaDraft.order)
         }),
-      "Área actualizada"
+      "Área actualizada",
+      () => {
+        setAreaEditing(false);
+      }
     );
   }
 
@@ -253,23 +292,16 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
 
   return (
     <div className="admin-content">
+      {toast ? <div className="admin-toast console-toast">{toast}</div> : null}
+
       <section className="admin-section">
         <div className="admin-section-head admin-section-head-compact">
           <div>
             <p className="admin-section-kicker">Espacios</p>
             <h2>Áreas, mesas y QR</h2>
-            <p className="admin-paragraph">Las mesas se administran como un CRUD profesional con detalle editable.</p>
+            <p className="admin-paragraph">Las mesas ahora siguen el mismo patrón CRUD modal del módulo de menú.</p>
           </div>
-          <button
-            className="admin-fab"
-            type="button"
-            onClick={() => {
-              setTableMode("create");
-              setTableDraft(createTableDraft());
-              setSelectedTableId(null);
-              setTableEditing(true);
-            }}
-          >
+          <button className="admin-fab" type="button" onClick={openCreateTableDialog}>
             <span>+</span>
             Nueva mesa
           </button>
@@ -295,7 +327,7 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
         </div>
       </section>
 
-      <section className="admin-crud-grid">
+      <section className="admin-crud-grid admin-crud-grid-single">
         <article className="admin-crud-card">
           <div className="admin-crud-toolbar">
             <label className="admin-crud-search">
@@ -372,22 +404,13 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
                   pagedTables.map((table) => (
                     <tr
                       key={table.id}
-                      className={table.id === selectedTable?.id ? "is-selected" : ""}
                       role="button"
                       tabIndex={0}
-                      onClick={() => {
-                        setTableMode("list");
-                        setSelectedTableId(table.id);
-                        setTableDraft(createTableDraft(table));
-                        setTableEditing(false);
-                      }}
+                      onClick={() => openEditTableDialog(table)}
                       onKeyDown={(event) => {
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
-                          setTableMode("list");
-                          setSelectedTableId(table.id);
-                          setTableDraft(createTableDraft(table));
-                          setTableEditing(false);
+                          openEditTableDialog(table);
                         }
                       }}
                     >
@@ -459,220 +482,6 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
               </div>
             </div>
           </div>
-        </article>
-
-        <article className="admin-crud-detail">
-          <div className="admin-card-head">
-            <div>
-              <p className="admin-section-kicker">{tableMode === "create" ? "Nueva mesa" : "Detalle"}</p>
-              <h3>{tableMode === "create" ? "Crear mesa" : selectedTable?.label ?? "Selecciona una mesa"}</h3>
-              <p className="admin-paragraph">El detalle concentra edición, estado y contexto operativo.</p>
-            </div>
-            <div className="admin-detail-actions">
-              <button
-                className={`admin-button ${areaMode === "list" ? "admin-button-secondary" : "admin-button-primary"}`}
-                type="button"
-                onClick={() => setAreaMode("list")}
-              >
-                Áreas
-              </button>
-              <button
-                className={`admin-button ${areaMode === "create" ? "admin-button-primary" : "admin-button-secondary"}`}
-                type="button"
-                onClick={() => {
-                  setAreaMode("create");
-                  setAreaDraft(createAreaDraft());
-                  setSelectedAreaId(null);
-                  setAreaEditing(true);
-                }}
-              >
-                + Área
-              </button>
-            </div>
-          </div>
-
-          {selectedTable || tableMode === "create" ? (
-            <>
-              <div className="admin-detail-hero">
-                <div className="admin-avatar admin-avatar-large">{getInitials(tableDraft.label || selectedTable?.label || "M")}</div>
-                <div>
-                  <strong>{tableDraft.label || selectedTable?.label || "Nueva mesa"}</strong>
-                  <p>{tableDraft.code || selectedTable?.code || "Sin código aún"}</p>
-                  <p>{selectedTable ? `Creada ${formatDateTime(selectedTable.createdAt)}` : "Borrador nuevo"}</p>
-                </div>
-                <div className="admin-detail-actions">
-                  {!tableEditing ? (
-                    <>
-                      <button className="admin-button admin-button-secondary" type="button" onClick={() => setTableEditing(true)}>
-                        Editar
-                      </button>
-                      <button
-                        className="admin-button admin-button-ghost"
-                        type="button"
-                        onClick={() => {
-                          setTableDraft((current) => ({ ...current, active: !selectedTable?.active }));
-                          setTableEditing(true);
-                        }}
-                      >
-                        {selectedTable?.active ? "Anular" : "Activar"}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        className="admin-button admin-button-secondary"
-                        type="button"
-                        onClick={() => {
-                          if (tableMode === "create") {
-                            setTableDraft(createTableDraft());
-                          } else if (selectedTable) {
-                            setTableDraft(createTableDraft(selectedTable));
-                            setTableEditing(false);
-                          }
-                        }}
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        className="admin-button admin-button-primary"
-                        type="button"
-                        onClick={() => void saveTable()}
-                        disabled={saving === "create-table" || saving?.startsWith("update-table-")}
-                      >
-                        {isPending || saving === "create-table" || saving?.startsWith("update-table-")
-                          ? "Guardando..."
-                          : "Guardar cambios"}
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="admin-detail-grid">
-                <section className="admin-detail-section">
-                  <div className="admin-card-head">
-                    <div>
-                      <p className="admin-section-kicker">Información general</p>
-                      <h4>Datos de la mesa</h4>
-                    </div>
-                  </div>
-
-                  <label className="admin-field">
-                    <span>Nombre / mesa</span>
-                    <input
-                      className="admin-input"
-                      value={tableDraft.label}
-                      onChange={(event) => setTableDraft((current) => ({ ...current, label: event.target.value }))}
-                      disabled={!tableEditing}
-                    />
-                  </label>
-
-                  <label className="admin-field">
-                    <span>Área</span>
-                    <select
-                      className="admin-select"
-                      value={tableDraft.areaId ?? ""}
-                      onChange={(event) =>
-                        setTableDraft((current) => ({
-                          ...current,
-                          areaId: event.target.value || null
-                        }))
-                      }
-                      disabled={!tableEditing}
-                    >
-                      <option value="">Sin área</option>
-                      {currentAreas.map((area) => (
-                        <option key={area.id} value={area.id}>
-                          {area.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="admin-field">
-                    <span>Código QR</span>
-                    <input
-                      className="admin-input"
-                      value={tableDraft.code}
-                      onChange={(event) => setTableDraft((current) => ({ ...current, code: event.target.value }))}
-                      disabled={!tableEditing}
-                    />
-                  </label>
-                </section>
-
-                <section className="admin-detail-section">
-                  <div className="admin-card-head">
-                    <div>
-                      <p className="admin-section-kicker">Resumen</p>
-                      <h4>Estado y sesión</h4>
-                    </div>
-                  </div>
-
-                  <div className="admin-field-grid">
-                    <label className="admin-field">
-                      <span>Estado</span>
-                      <select
-                        className="admin-select"
-                        value={tableDraft.active ? "active" : "inactive"}
-                        onChange={(event) =>
-                          setTableDraft((current) => ({ ...current, active: event.target.value === "active" }))
-                        }
-                        disabled={!tableEditing}
-                      >
-                        <option value="active">Activa</option>
-                        <option value="inactive">Inactiva</option>
-                      </select>
-                    </label>
-
-                    <label className="admin-field">
-                      <span>Sesión</span>
-                      <input className="admin-input" value={selectedTable?.sessionActive ? "Abierta" : "Libre"} disabled />
-                    </label>
-                  </div>
-
-                  <dl className="admin-detail-summary">
-                    <div>
-                      <dt>Área actual</dt>
-                      <dd>{selectedTable?.area ?? "Sin área"}</dd>
-                    </div>
-                    <div>
-                      <dt>Creada</dt>
-                      <dd>{selectedTable ? formatDateTime(selectedTable.createdAt) : "Pendiente"}</dd>
-                    </div>
-                    <div>
-                      <dt>Actualizada</dt>
-                      <dd>{selectedTable ? formatDateTime(selectedTable.updatedAt) : "Pendiente"}</dd>
-                    </div>
-                    <div>
-                      <dt>QR</dt>
-                      <dd>{tableDraft.code || selectedTable?.code || "Sin código"}</dd>
-                    </div>
-                  </dl>
-                </section>
-              </div>
-
-              <section className="admin-detail-history">
-                <div className="admin-card-head">
-                  <div>
-                    <p className="admin-section-kicker">Historial</p>
-                    <h4>Auditoría visual</h4>
-                  </div>
-                </div>
-                <div className="admin-timeline">
-                  <article>
-                    <strong>Creada</strong>
-                    <p>{selectedTable ? formatDateTime(selectedTable.createdAt) : "Pendiente"}</p>
-                  </article>
-                  <article>
-                    <strong>Actualizada</strong>
-                    <p>{selectedTable ? formatDateTime(selectedTable.updatedAt) : "Pendiente"}</p>
-                  </article>
-                </div>
-              </section>
-            </>
-          ) : (
-            <div className="admin-empty-inline">Selecciona una mesa o crea una nueva.</div>
-          )}
         </article>
       </section>
 
@@ -816,6 +625,155 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
           </article>
         </div>
       </section>
+
+      {tableDialogOpen ? (
+        <div className="admin-modal-backdrop" role="presentation" onClick={() => setTableDialogOpen(false)}>
+          <section
+            className="admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="table-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="admin-card-head">
+              <div>
+                <p className="admin-section-kicker">{tableMode === "create" ? "Nueva mesa" : "Editar mesa"}</p>
+                <h3 id="table-modal-title">
+                  {tableMode === "create" ? "Crear mesa" : selectedTable?.label ?? "Editar mesa"}
+                </h3>
+                <p className="admin-paragraph">Actualiza el QR, el área y el estado de publicación.</p>
+              </div>
+              <button className="admin-button admin-button-secondary" type="button" onClick={() => setTableDialogOpen(false)}>
+                Cerrar
+              </button>
+            </div>
+
+            <div className="admin-detail-grid">
+              <section className="admin-detail-section">
+                <label className="admin-field">
+                  <span>Nombre / mesa</span>
+                  <input
+                    className="admin-input"
+                    value={tableDraft.label}
+                    onChange={(event) => setTableDraft((current) => ({ ...current, label: event.target.value }))}
+                  />
+                </label>
+
+                <label className="admin-field">
+                  <span>Código QR</span>
+                  <input
+                    className="admin-input"
+                    value={tableDraft.code}
+                    onChange={(event) => setTableDraft((current) => ({ ...current, code: event.target.value }))}
+                  />
+                </label>
+              </section>
+
+              <section className="admin-detail-section">
+                <label className="admin-field">
+                  <span>Área</span>
+                  <select
+                    className="admin-select"
+                    value={tableDraft.areaId ?? ""}
+                    onChange={(event) =>
+                      setTableDraft((current) => ({
+                        ...current,
+                        areaId: event.target.value || null
+                      }))
+                    }
+                  >
+                    <option value="">Sin área</option>
+                    {currentAreas.map((area) => (
+                      <option key={area.id} value={area.id}>
+                        {area.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="admin-field">
+                  <span>Estado</span>
+                  <select
+                    className="admin-select"
+                    value={tableDraft.active ? "active" : "inactive"}
+                    onChange={(event) =>
+                      setTableDraft((current) => ({ ...current, active: event.target.value === "active" }))
+                    }
+                  >
+                    <option value="active">Activa</option>
+                    <option value="inactive">Inactiva</option>
+                  </select>
+                </label>
+              </section>
+            </div>
+
+            <div className="admin-detail-actions">
+              {tableMode === "edit" && selectedTable ? (
+                <button
+                  className="admin-button admin-button-ghost"
+                  type="button"
+                  onClick={() => setTableDeleteDialogOpen(true)}
+                >
+                  Eliminar
+                </button>
+              ) : null}
+              <button className="admin-button admin-button-secondary" type="button" onClick={() => setTableDialogOpen(false)}>
+                Cancelar
+              </button>
+              <button
+                className="admin-button admin-button-primary"
+                type="button"
+                onClick={() => void saveTable()}
+                disabled={saving === "create-table" || saving?.startsWith("update-table-")}
+              >
+                {isPending || saving === "create-table" || saving?.startsWith("update-table-")
+                  ? "Guardando..."
+                  : tableMode === "create"
+                    ? "Crear mesa"
+                    : "Guardar cambios"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {tableDeleteDialogOpen && selectedTable ? (
+        <div className="admin-modal-backdrop" role="presentation" onClick={() => setTableDeleteDialogOpen(false)}>
+          <section
+            className="admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="table-delete-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="admin-card-head">
+              <div>
+                <p className="admin-section-kicker">Eliminar mesa</p>
+                <h3 id="table-delete-modal-title">{selectedTable.label}</h3>
+                <p className="admin-paragraph">Solo se puede eliminar si no tiene sesiones u órdenes activas.</p>
+              </div>
+            </div>
+
+            <div className="admin-detail-actions">
+              <button
+                className="admin-button admin-button-secondary"
+                type="button"
+                onClick={() => setTableDeleteDialogOpen(false)}
+              >
+                Cancelar
+              </button>
+              <button
+                className="admin-button admin-button-ghost"
+                type="button"
+                onClick={() => void removeSelectedTable()}
+                disabled={saving === `delete-table-${selectedTable.id}`}
+              >
+                {saving === `delete-table-${selectedTable.id}` ? "Eliminando..." : "Eliminar mesa"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }

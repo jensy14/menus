@@ -597,9 +597,6 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
             .map((item) => {
               const activeMediaIndex = getActiveMediaIndex(item.id, item.displayMedia.length);
               const primaryMedia = item.displayMedia[activeMediaIndex];
-              const itemCartQuantity = cart
-                .filter((cartLine) => cartLine.menuItemId === item.id)
-                .reduce((sum, cartLine) => sum + cartLine.quantity, 0);
 
               return (
                 <article
@@ -701,19 +698,6 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                         </button>
                       </div>
                       <span className="post-summary-chip">{item.displayCalories ?? 0} cal</span>
-                      <button
-                        type="button"
-                        className="post-add-button"
-                        aria-label={`Agregar ${item.displayName} al carrito`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void handleAddItem(item.id);
-                        }}
-                        disabled={pendingItemId === item.id}
-                      >
-                        <span aria-hidden="true">＋</span>
-                        <strong>{itemCartQuantity}</strong>
-                      </button>
                     </div>
                   </div>
                 </article>

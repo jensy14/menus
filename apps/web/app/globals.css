@@ -496,8 +496,7 @@ h1 {
   gap: 8px;
 }
 
-.post-icon-button,
-.post-add-button {
+.post-icon-button {
   min-height: 34px;
   padding: 0 10px;
   border-radius: 999px;
@@ -510,22 +509,14 @@ h1 {
   border: 1px solid rgba(16, 19, 22, 0.08);
 }
 
-.post-icon-button span,
-.post-add-button span {
+.post-icon-button span {
   font-size: 0.95rem;
   line-height: 1;
 }
 
-.post-icon-button small,
-.post-add-button strong {
+.post-icon-button small {
   font-size: 0.78rem;
   font-weight: 700;
-}
-
-.post-add-button {
-  margin-left: auto;
-  background: linear-gradient(135deg, rgba(192, 3, 16, 0.1), rgba(250, 33, 33, 0.12));
-  border-color: rgba(192, 3, 16, 0.18);
 }
 
 .menu-item-details {

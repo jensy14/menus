@@ -1,18 +1,11 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
-import {
-  botanaBrand,
-  getBotanaCategoryVisual,
-  getBotanaItemVisual
-} from "@menus/shared";
+import { useEffect, useRef, useState } from "react";
+import { botanaBrand, getBotanaCategoryVisual, getBotanaItemVisual } from "@menus/shared";
 import {
   addCartItem,
   createGuestSession,
   getCart,
-  getVenueMenu,
-  likeMenuItem,
   removeCartItem,
   requestWaiter,
   submitOrder,
@@ -45,72 +38,72 @@ type NoticeState = {
   text: string;
 };
 
-const sortOptions: Array<"latest" | "popular"> = ["latest", "popular"];
-
 export function MenuExperience({ code, venue, table, initialMenu }: MenuExperienceProps) {
-  const [menu, setMenu] = useState(initialMenu);
-  const [sort, setSort] = useState<"latest" | "popular">(
-    initialMenu.sort === "popular" ? "popular" : "latest"
-  );
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
-  const [activeCategory, setActiveCategory] = useState(initialMenu.categories[0]?.id ?? "all");
+  const [activeCategory, setActiveCategory] = useState("all");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeState>({ tone: "idle", text: "" });
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [pendingCartItemId, setPendingCartItemId] = useState<string | null>(null);
   const [activeMediaByItem, setActiveMediaByItem] = useState<Record<string, number>>({});
-  const [isPending, startTransition] = useTransition();
   const touchStartX = useRef<Record<string, number>>({});
   const noteSaveTimers = useRef<Record<string, number>>({});
   const cartRef = useRef<CartLine[]>([]);
   const isBotanaDemo = venue.id === botanaBrand.venueId;
-  const displayVenueName = isBotanaDemo ? botanaBrand.venueName : venue.name;
-  const displayVenueKind = venue.kind === "foodpark" ? "Food park" : "Restaurante";
 
-  const displayCategories = menu.categories.map((category, index) => {
-    const visual = isBotanaDemo ? getBotanaCategoryVisual(category.name, index) : null;
+  const displayCategories = [
+    {
+      id: "all",
+      displayName: "TODAS"
+    },
+    ...initialMenu.categories.map((category, index) => {
+      const visual = isBotanaDemo ? getBotanaCategoryVisual(category.name, index) : null;
 
-    return {
-      ...category,
-      displayName: visual?.name ?? category.name,
-      displayEmoji: visual?.emoji ?? category.emoji,
-      displayBadge: visual?.badge ?? category.name
-    };
-  });
+      return {
+        ...category,
+        displayName: visual?.name ?? category.name
+      };
+    })
+  ];
 
-  const displayItems = menu.items.map((item) => {
+  const displayItems = initialMenu.items.map((item) => {
     const visual = isBotanaDemo ? getBotanaItemVisual(item.name) : null;
-    const displayPrice = visual?.offerPrice ?? item.offerPrice ?? visual?.price ?? item.price;
-    const displayListPrice = visual?.price ?? item.price;
+    const visualPresentation = visual && visual.media.length > 0 ? visual : null;
+    const displayPrice = visualPresentation
+      ? visualPresentation.offerPrice ?? item.offerPrice ?? visualPresentation.price ?? item.price
+      : item.offerPrice ?? item.price;
+    const displayListPrice = visualPresentation ? visualPresentation.price ?? item.price : item.price;
 
     return {
       ...item,
-      displayName: visual?.name ?? item.name,
-      displayDescription: visual?.description ?? item.description,
-      displayLongDescription: visual?.descriptionLong ?? item.descriptionLong,
-      displayIngredients: visual?.ingredients ?? item.ingredients,
-      displayAllergens: visual?.allergens ?? item.allergens,
-      displayCalories: visual?.calories ?? item.calories,
-      displayOfferPrice: visual?.offerPrice ?? item.offerPrice,
-      displayOfferLabel: visual?.offerLabel ?? item.offerLabel,
-      displayFeatured: visual?.featured ?? item.featured,
-      displaySortOrder: visual?.sortOrder ?? item.sortOrder,
+      displayName: visualPresentation ? visualPresentation.name ?? item.name : item.name,
+      displayDescription: visualPresentation ? visualPresentation.description ?? item.description : item.description,
+      displayLongDescription: visualPresentation
+        ? visualPresentation.descriptionLong ?? item.descriptionLong
+        : item.descriptionLong,
+      displayIngredients: visualPresentation ? visualPresentation.ingredients ?? item.ingredients : item.ingredients,
+      displayAllergens: visualPresentation ? visualPresentation.allergens ?? item.allergens : item.allergens,
+      displayCalories: visualPresentation ? visualPresentation.calories ?? item.calories : item.calories,
+      displayOfferLabel: visualPresentation ? visualPresentation.offerLabel ?? item.offerLabel : item.offerLabel,
+      displayFeatured: visualPresentation ? visualPresentation.featured ?? item.featured : item.featured,
       displayPrice,
       displayListPrice,
       displayLikes: item.likes,
-      displayEtaMinutes: visual?.etaMinutes ?? item.etaMinutes,
-      displayMedia: visual?.media.length ? visual.media : item.media,
+      displayEtaMinutes: visualPresentation ? visualPresentation.etaMinutes ?? item.etaMinutes : item.etaMinutes,
+      displayMedia: visualPresentation ? visualPresentation.media ?? item.media : item.media,
       displayBadge:
-        visual?.badge ??
+        (visualPresentation ? visualPresentation.badge : null) ??
         item.offerLabel ??
         (item.media.length > 1 ? "Carrusel" : item.media[0]?.type ?? "image")
     };
   });
 
   const displayItemById = new Map(displayItems.map((item) => [item.id, item] as const));
+  const selectedItem = selectedItemId ? displayItemById.get(selectedItemId) ?? null : null;
 
   function mapCartItems(items: CartItemResponse[]) {
     return items.map((item) => {
@@ -135,129 +128,6 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       delete noteSaveTimers.current[itemId];
     }
   }
-
-  useEffect(() => {
-    cartRef.current = cart;
-  }, [cart]);
-
-  useEffect(() => {
-    const storageKey = `menus-session:${code}`;
-    const stored = window.localStorage.getItem(storageKey);
-
-    if (stored) {
-      setSessionId(stored);
-      setSessionReady(true);
-      return;
-    }
-
-    let cancelled = false;
-
-    createGuestSession(code)
-      .then((response) => {
-        if (cancelled) {
-          return;
-        }
-
-        window.localStorage.setItem(storageKey, response.sessionId);
-        setSessionId(response.sessionId);
-        setSessionReady(true);
-        setNotice({
-          tone: "success",
-          text: `Sesión lista para ${table.label}.`
-        });
-      })
-      .catch((error: Error) => {
-        if (cancelled) {
-          return;
-        }
-
-        setSessionReady(true);
-        setNotice({
-          tone: "error",
-          text: error.message
-        });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [code, table.label]);
-
-  useEffect(() => {
-    if (!activeCategory && menu.categories.length > 0) {
-      setActiveCategory(menu.categories[0].id);
-    }
-  }, [activeCategory, menu.categories]);
-
-  useEffect(() => {
-    if (!sessionId) {
-      return;
-    }
-
-    let cancelled = false;
-
-    getCart(sessionId)
-      .then((response: CartResponse) => {
-        if (cancelled) {
-          return;
-        }
-
-        setCart(mapCartItems(response.items));
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setCart([]);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionId]);
-
-  useEffect(() => {
-    if (!isCartOpen) {
-      return;
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isCartOpen]);
-
-  useEffect(() => {
-    if (!isCartOpen) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsCartOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isCartOpen]);
-
-  useEffect(() => {
-    return () => {
-      Object.keys(noteSaveTimers.current).forEach((itemId) => {
-        const timer = noteSaveTimers.current[itemId];
-        if (timer) {
-          window.clearTimeout(timer);
-        }
-        delete noteSaveTimers.current[itemId];
-      });
-    };
-  }, []);
-
-  const cartItems = cart.reduce((count, item) => count + item.quantity, 0);
-  const cartTotal = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
-  const estimatedMinutes = cart.length === 0 ? 0 : Math.max(...cart.map((item) => item.etaMinutes));
 
   function getActiveMediaIndex(itemId: string, totalMedia: number) {
     const currentIndex = activeMediaByItem[itemId] ?? 0;
@@ -322,29 +192,123 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     return <img className="media-image" src={media.src} alt={media.alt || fallbackAlt} loading={loading} />;
   }
 
-  async function refreshMenu(nextSort: "latest" | "popular") {
-    if (nextSort === sort) {
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
+
+  useEffect(() => {
+    const storageKey = `menus-session:${code}`;
+    const stored = window.localStorage.getItem(storageKey);
+
+    if (stored) {
+      setSessionId(stored);
+      setSessionReady(true);
       return;
     }
 
-    setNotice({
-      tone: "info",
-      text: nextSort === "popular" ? "Ordenando por favoritos." : "Ordenando por últimos."
-    });
-    startTransition(() => {
-      void (async () => {
-        try {
-          const nextMenu = await getVenueMenu(venue.id, nextSort);
-          setMenu(nextMenu);
-          setActiveCategory(nextMenu.categories[0]?.id ?? "all");
-          setSort(nextSort);
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "No se pudo cargar el menú";
-          setNotice({ tone: "error", text: message });
+    let cancelled = false;
+
+    createGuestSession(code)
+      .then((response) => {
+        if (cancelled) {
+          return;
         }
-      })();
-    });
-  }
+
+        window.localStorage.setItem(storageKey, response.sessionId);
+        setSessionId(response.sessionId);
+        setSessionReady(true);
+        setNotice({
+          tone: "success",
+          text: `Mesa ${table.label} lista para pedir.`
+        });
+      })
+      .catch((error: Error) => {
+        if (cancelled) {
+          return;
+        }
+
+        setSessionReady(true);
+        setNotice({
+          tone: "error",
+          text: error.message
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [code, table.label]);
+
+  useEffect(() => {
+    if (!sessionId) {
+      return;
+    }
+
+    let cancelled = false;
+
+    getCart(sessionId)
+      .then((response: CartResponse) => {
+        if (cancelled) {
+          return;
+        }
+
+        setCart(mapCartItems(response.items));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCart([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!isCartOpen && !selectedItem) {
+      return;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isCartOpen, selectedItem]);
+
+  useEffect(() => {
+    if (!isCartOpen && !selectedItem) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsCartOpen(false);
+        setSelectedItemId(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isCartOpen, selectedItem]);
+
+  useEffect(() => {
+    return () => {
+      Object.keys(noteSaveTimers.current).forEach((itemId) => {
+        const timer = noteSaveTimers.current[itemId];
+        if (timer) {
+          window.clearTimeout(timer);
+        }
+        delete noteSaveTimers.current[itemId];
+      });
+    };
+  }, []);
+
+  const cartItems = cart.reduce((count, item) => count + item.quantity, 0);
+  const cartTotal = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+  const estimatedMinutes = cart.length === 0 ? 0 : Math.max(...cart.map((item) => item.etaMinutes));
 
   async function handleAddItem(itemId: string) {
     if (!sessionId) {
@@ -359,6 +323,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     try {
       const response = await addCartItem(sessionId, itemId, 1);
       setCart(mapCartItems(response.items));
+      setSelectedItemId(null);
       setIsCartOpen(true);
       setNotice({
         tone: "success",
@@ -526,35 +491,6 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     }
   }
 
-  async function handleLike(itemId: string) {
-    if (!sessionId) {
-      setNotice({
-        tone: "info",
-        text: "Aún estamos preparando tu sesión."
-      });
-      return;
-    }
-
-    try {
-      const response = await likeMenuItem(sessionId, itemId);
-      setMenu((current) => ({
-        ...current,
-        items: current.items.map((item) =>
-          item.id === itemId ? { ...item, likes: response.likes } : item
-        )
-      }));
-      setNotice({
-        tone: "success",
-        text: "Like registrado."
-      });
-    } catch (error) {
-      setNotice({
-        tone: "error",
-        text: error instanceof Error ? error.message : "No se pudo registrar el like"
-      });
-    }
-  }
-
   async function handleShare(itemId: string, itemName: string) {
     const link = `${window.location.origin}/menu/${code}?item=${itemId}`;
 
@@ -562,12 +498,12 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       try {
         await navigator.share({
           title: itemName,
-          text: `Mira este plato de ${displayVenueName}`,
+          text: `Mira este plato de ${venue.name}`,
           url: link
         });
         return;
       } catch {
-        // Ignore share cancellation and fall back to clipboard.
+        // noop
       }
     }
 
@@ -580,85 +516,43 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
 
   return (
     <main className="menu-shell">
-      <section className="menu-hero">
-        <div className="menu-hero-copy">
-          <div className="menu-hero-top">
-            <div className="menu-brand-row">
-              <img className="menu-brand-logo" src={botanaBrand.assets.mark} alt="Botana" />
-              <div>
-                <p className="eyebrow">Mesa {table.label}</p>
-                <h1>{displayVenueName}</h1>
-              </div>
-            </div>
-            <button
-              className="cart-trigger"
-              type="button"
-              aria-label={`Abrir carrito con ${cartItems} productos`}
-              aria-haspopup="dialog"
-              aria-expanded={isCartOpen}
-              onClick={() => setIsCartOpen(true)}
-            >
-              <span className="cart-trigger-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" role="presentation" focusable="false">
-                  <path d="M6 6h15l-1.5 7.5H8.4L7.6 9H5.2L4.5 6H2V4h3.1a1 1 0 0 1 .97.76L6.5 6ZM8.8 15a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8.9 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z" />
-                </svg>
-              </span>
-              <span className="cart-trigger-label">Carrito</span>
-              <strong className="cart-trigger-count">{cartItems}</strong>
-            </button>
-          </div>
-          <p className="lede">
-            Empanadas artesanales, pedido social y servicio directo desde la mesa, con estética
-            tipo Instagram.
-          </p>
-          <div className="menu-hero-actions">
-            <Link className="primary" href="/menu/qr-sunset-12">
-              Ver carta Botana
-            </Link>
-            <button className="secondary" onClick={() => handleWaiterRequest("call_waiter")}>
-              Llamar mesero
-            </button>
-            <button className="ghost" onClick={() => handleWaiterRequest("request_bill")}>
-              Solicitar cuenta
-            </button>
-          </div>
-        </div>
-        <div className="menu-meta-card">
-          <div className="menu-meta-brand">
-            <img src={botanaBrand.assets.logo} alt="Botana" />
-          </div>
-          <span className="menu-meta-label">Estado</span>
-          <strong>{sessionReady ? "Sesión lista" : "Preparando sesión..."}</strong>
-          <span className="menu-meta-line">
-            {table.area ? `${table.area} · ` : ""}
-            {displayVenueKind}
-          </span>
-          <span className="menu-meta-line">ETA carrito: {estimatedMinutes || 0} min</span>
-          <span className="menu-meta-line">Sucursal demo: {displayVenueName}</span>
+      <section className="menu-topbar">
+        <img className="menu-topbar-logo" src={botanaBrand.assets.mark} alt="Botana" />
+        <div className="menu-topbar-actions">
+          <button
+            className="menu-service-button"
+            onClick={() => void handleWaiterRequest("call_waiter")}
+            disabled={!sessionReady}
+          >
+            <span className="menu-service-button-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                <path d="M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm-6.5 17a6.5 6.5 0 0 1 13 0H16a4 4 0 0 0-8 0H5.5Zm11.8-9.2 1.5-1.5 3.2 3.2-3.2 3.2-1.5-1.5 1-1h-3.3v-2.2h3.3l-1-1.2Z" />
+              </svg>
+            </span>
+            <span>{pendingAction === "call_waiter" ? "Llamando..." : "LLAMAR MESERO"}</span>
+          </button>
+          <button
+            className="cart-trigger"
+            type="button"
+            aria-label={`Abrir carrito con ${cartItems} productos`}
+            aria-haspopup="dialog"
+            aria-expanded={isCartOpen}
+            onClick={() => setIsCartOpen(true)}
+          >
+            <span className="cart-trigger-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                <path d="M6 6h15l-1.5 7.5H8.4L7.6 9H5.2L4.5 6H2V4h3.1a1 1 0 0 1 .97.76L6.5 6ZM8.8 15a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8.9 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z" />
+              </svg>
+            </span>
+            <span className="cart-trigger-label">Carrito</span>
+            <strong className="cart-trigger-count">{cartItems}</strong>
+          </button>
         </div>
       </section>
 
-      <section className={`notice notice-${notice.tone}`} aria-live="polite">
-        {notice.text || "Todo listo para pedir desde la mesa."}
-      </section>
-
-      <section className="menu-toolbar">
-        <div className="menu-sort">
-          {sortOptions.map((option) => (
-            <button
-              key={option}
-              className={option === sort ? "pill pill-active" : "pill"}
-              onClick={() => refreshMenu(option)}
-              disabled={isPending}
-            >
-              {option === "latest" ? "Últimos" : "Favoritos"}
-            </button>
-          ))}
-        </div>
-        <button className="pill pill-soft" onClick={() => setActiveCategory("all")}>
-          Ver todo
-        </button>
-      </section>
+      <div className="menu-screenreader-notice" aria-live="polite">
+        {notice.text || (sessionReady ? `Mesa ${table.label} lista para pedir` : "Preparando sesión...")}
+      </div>
 
       <section className="stories stories-wide">
         {displayCategories.map((category) => (
@@ -667,9 +561,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
             className={activeCategory === category.id ? "story story-active" : "story"}
             onClick={() => setActiveCategory(category.id)}
           >
-            <span className="story-emoji">{category.displayEmoji || "•"}</span>
             <span>{category.displayName}</span>
-            <small>{category.displayBadge}</small>
           </button>
         ))}
       </section>
@@ -678,132 +570,91 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
         <div className="feed feed-menu">
           {displayItems
             .filter((item) => (activeCategory === "all" ? true : item.categoryId === activeCategory))
-            .map((item) => (
-              <article key={item.id} className="post post-menu">
-                {(() => {
-                  const activeMediaIndex = getActiveMediaIndex(item.id, item.displayMedia.length);
-                  const primaryMedia = item.displayMedia[activeMediaIndex];
+            .map((item) => {
+              const activeMediaIndex = getActiveMediaIndex(item.id, item.displayMedia.length);
+              const primaryMedia = item.displayMedia[activeMediaIndex];
 
-                  return (
-                    <>
-                      <div className="post-media">
-                        <div className="media-badge">{item.displayBadge}</div>
-                        <div className="media-carousel" aria-label={`${item.displayName} media`}>
-                          <div
-                            className="media-frame media-frame-main"
-                            onTouchStart={(event) =>
-                              handleMediaTouchStart(item.id, event.changedTouches[0]?.clientX ?? 0)
-                            }
-                            onTouchEnd={(event) =>
-                              handleMediaTouchEnd(
-                                item.id,
-                                event.changedTouches[0]?.clientX ?? 0,
-                                item.displayMedia.length
-                              )
-                            }
-                          >
-                            {renderMediaAsset(primaryMedia, item.displayName, "eager")}
-                            {item.displayMedia.length > 1 ? (
-                              <>
-                                <button
-                                  className="media-carousel-control media-carousel-control-prev"
-                                  type="button"
-                                  aria-label={`Ver media anterior de ${item.displayName}`}
-                                  onClick={() =>
-                                    setActiveMedia(item.id, activeMediaIndex - 1, item.displayMedia.length)
-                                  }
-                                >
-                                  ‹
-                                </button>
-                                <button
-                                  className="media-carousel-control media-carousel-control-next"
-                                  type="button"
-                                  aria-label={`Ver media siguiente de ${item.displayName}`}
-                                  onClick={() =>
-                                    setActiveMedia(item.id, activeMediaIndex + 1, item.displayMedia.length)
-                                  }
-                                >
-                                  ›
-                                </button>
-                                <div className="media-carousel-counter">
-                                  {activeMediaIndex + 1}/{item.displayMedia.length}
-                                </div>
-                              </>
-                            ) : null}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="post-body">
-                        <div className="post-head">
-                          <div>
-                            <h2>{item.displayName}</h2>
-                            <p className="post-subtitle">{item.displayDescription}</p>
-                          </div>
-                          <div className="post-price-stack">
-                            {item.displayPrice !== item.displayListPrice ? (
-                              <span className="post-price-list">${item.displayListPrice.toFixed(2)}</span>
-                            ) : null}
-                            <strong>${item.displayPrice.toFixed(2)}</strong>
-                          </div>
-                        </div>
-                        <div className="post-badges">
-                          {item.displayFeatured ? <span className="media-badge">Destacado</span> : null}
-                          {item.displayOfferLabel ? <span className="media-badge">{item.displayOfferLabel}</span> : null}
-                          <span className="media-badge">{item.displayCalories ?? 0} cal</span>
-                        </div>
-                        <div className="post-actions">
-                          <button
-                            className="primary small"
-                            onClick={() => handleAddItem(item.id)}
-                            disabled={pendingItemId === item.id}
-                          >
-                            {pendingItemId === item.id ? "Agregando..." : "Agregar"}
-                          </button>
-                          <button
-                            className="ghost small"
-                            onClick={() => handleShare(item.id, item.displayName)}
-                          >
-                            Compartir
-                          </button>
-                          <button className="ghost small" onClick={() => handleLike(item.id)}>
-                            Like
-                          </button>
-                        </div>
-                        <div className="post-meta">
-                          <span>♥ {item.displayLikes}</span>
-                          <span>Pedidos {item.ordersCount}</span>
-                          <span>ETA {item.displayEtaMinutes} min</span>
-                        </div>
-                        <details className="menu-item-details">
-                          <summary>Ver ingredientes y alérgenos</summary>
-                          <div className="menu-item-details-body">
-                            <p>{item.displayLongDescription}</p>
-                            <div className="menu-item-detail-grid">
-                              <div>
-                                <strong>Ingredientes</strong>
-                                <p>{item.displayIngredients.length ? item.displayIngredients.join(" · ") : "No especificados"}</p>
-                              </div>
-                              <div>
-                                <strong>Alérgenos</strong>
-                                <p>{item.displayAllergens.length ? item.displayAllergens.join(" · ") : "No especificados"}</p>
-                              </div>
-                              <div>
-                                <strong>Calorías</strong>
-                                <p>{item.displayCalories ?? "No disponible"} kcal</p>
-                              </div>
-                              <div>
-                                <strong>Orden visual</strong>
-                                <p>{item.displaySortOrder}</p>
-                              </div>
+              return (
+                <article
+                  key={item.id}
+                  className="post post-menu post-menu-clickable"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedItemId(item.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setSelectedItemId(item.id);
+                    }
+                  }}
+                >
+                  <div className="post-media">
+                    <div className="media-carousel" aria-label={`${item.displayName} media`}>
+                      <div
+                        className="media-frame media-frame-main"
+                        onTouchStart={(event) =>
+                          handleMediaTouchStart(item.id, event.changedTouches[0]?.clientX ?? 0)
+                        }
+                        onTouchEnd={(event) =>
+                          handleMediaTouchEnd(
+                            item.id,
+                            event.changedTouches[0]?.clientX ?? 0,
+                            item.displayMedia.length
+                          )
+                        }
+                      >
+                        {renderMediaAsset(primaryMedia, item.displayName, "eager")}
+                        {item.displayMedia.length > 1 ? (
+                          <>
+                            <button
+                              className="media-carousel-control media-carousel-control-prev"
+                              type="button"
+                              aria-label={`Ver media anterior de ${item.displayName}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setActiveMedia(item.id, activeMediaIndex - 1, item.displayMedia.length);
+                              }}
+                            >
+                              ‹
+                            </button>
+                            <button
+                              className="media-carousel-control media-carousel-control-next"
+                              type="button"
+                              aria-label={`Ver media siguiente de ${item.displayName}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setActiveMedia(item.id, activeMediaIndex + 1, item.displayMedia.length);
+                              }}
+                            >
+                              ›
+                            </button>
+                            <div className="media-carousel-counter">
+                              {activeMediaIndex + 1}/{item.displayMedia.length}
                             </div>
-                          </div>
-                        </details>
+                          </>
+                        ) : null}
                       </div>
-                    </>
-                  );
-                })()}
-              </article>
-            ))}
+                    </div>
+                  </div>
+                  <div className="post-body">
+                    <div className="post-head">
+                      <h2>{item.displayName}</h2>
+                      <div className="post-price-stack">
+                        {item.displayPrice !== item.displayListPrice ? (
+                          <span className="post-price-list">${item.displayListPrice.toFixed(2)}</span>
+                        ) : null}
+                        <strong>${item.displayPrice.toFixed(2)}</strong>
+                      </div>
+                    </div>
+                    <p className="post-subtitle">{item.displayDescription}</p>
+                    <div className="post-summary-row">
+                      <span className="post-summary-chip">{item.displayCalories ?? 0} cal</span>
+                      <span className="post-summary-link">Ver detalles</span>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
         </div>
       </section>
 
@@ -928,6 +779,132 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                 </div>
               </>
             )}
+          </section>
+        </div>
+      ) : null}
+
+      {selectedItem ? (
+        <div className="menu-modal-backdrop" role="presentation" onClick={() => setSelectedItemId(null)}>
+          <section
+            className="menu-modal menu-item-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="item-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="menu-modal-head">
+              <div>
+                <p className="eyebrow">Detalle del plato</p>
+                <h2 id="item-modal-title">{selectedItem.displayName}</h2>
+                <p className="menu-modal-subtitle">{selectedItem.displayLongDescription}</p>
+              </div>
+              <button className="ghost small" onClick={() => setSelectedItemId(null)}>
+                Cerrar
+              </button>
+            </div>
+
+            <div className="menu-item-modal-media">
+              <div
+                className="media-frame media-frame-main"
+                onTouchStart={(event) =>
+                  handleMediaTouchStart(selectedItem.id, event.changedTouches[0]?.clientX ?? 0)
+                }
+                onTouchEnd={(event) =>
+                  handleMediaTouchEnd(
+                    selectedItem.id,
+                    event.changedTouches[0]?.clientX ?? 0,
+                    selectedItem.displayMedia.length
+                  )
+                }
+              >
+                {renderMediaAsset(
+                  selectedItem.displayMedia[
+                    getActiveMediaIndex(selectedItem.id, selectedItem.displayMedia.length)
+                  ],
+                  selectedItem.displayName,
+                  "eager"
+                )}
+                {selectedItem.displayMedia.length > 1 ? (
+                  <>
+                    <button
+                      className="media-carousel-control media-carousel-control-prev"
+                      type="button"
+                      aria-label={`Ver media anterior de ${selectedItem.displayName}`}
+                      onClick={() =>
+                        setActiveMedia(
+                          selectedItem.id,
+                          getActiveMediaIndex(selectedItem.id, selectedItem.displayMedia.length) - 1,
+                          selectedItem.displayMedia.length
+                        )
+                      }
+                    >
+                      ‹
+                    </button>
+                    <button
+                      className="media-carousel-control media-carousel-control-next"
+                      type="button"
+                      aria-label={`Ver media siguiente de ${selectedItem.displayName}`}
+                      onClick={() =>
+                        setActiveMedia(
+                          selectedItem.id,
+                          getActiveMediaIndex(selectedItem.id, selectedItem.displayMedia.length) + 1,
+                          selectedItem.displayMedia.length
+                        )
+                      }
+                    >
+                      ›
+                    </button>
+                    <div className="media-carousel-counter">
+                      {getActiveMediaIndex(selectedItem.id, selectedItem.displayMedia.length) + 1}/
+                      {selectedItem.displayMedia.length}
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="menu-item-modal-summary">
+              <div className="post-price-stack">
+                {selectedItem.displayPrice !== selectedItem.displayListPrice ? (
+                  <span className="post-price-list">${selectedItem.displayListPrice.toFixed(2)}</span>
+                ) : null}
+                <strong>${selectedItem.displayPrice.toFixed(2)}</strong>
+              </div>
+              <span className="post-summary-chip">{selectedItem.displayCalories ?? 0} kcal</span>
+              <span className="post-summary-chip">ETA {selectedItem.displayEtaMinutes} min</span>
+            </div>
+
+            <div className="menu-item-detail-grid">
+              <div>
+                <strong>Ingredientes</strong>
+                <p>
+                  {selectedItem.displayIngredients.length
+                    ? selectedItem.displayIngredients.join(" · ")
+                    : "No especificados"}
+                </p>
+              </div>
+              <div>
+                <strong>Alérgenos</strong>
+                <p>
+                  {selectedItem.displayAllergens.length
+                    ? selectedItem.displayAllergens.join(" · ")
+                    : "No especificados"}
+                </p>
+              </div>
+            </div>
+
+            <div className="menu-item-modal-actions">
+              <button
+                className="primary"
+                onClick={() => void handleAddItem(selectedItem.id)}
+                disabled={pendingItemId === selectedItem.id}
+              >
+                {pendingItemId === selectedItem.id ? "Agregando..." : "Agregar al carrito"}
+              </button>
+              <button className="ghost" onClick={() => void handleShare(selectedItem.id, selectedItem.displayName)}>
+                Compartir
+              </button>
+            </div>
           </section>
         </div>
       ) : null}

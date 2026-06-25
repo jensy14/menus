@@ -63,6 +63,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const [pendingCartItemId, setPendingCartItemId] = useState<string | null>(null);
   const [activeMediaByItem, setActiveMediaByItem] = useState<Record<string, number>>({});
   const [isPending, startTransition] = useTransition();
+  const touchStartX = useRef<Record<string, number>>({});
   const noteSaveTimers = useRef<Record<string, number>>({});
   const cartRef = useRef<CartLine[]>([]);
   const isBotanaDemo = venue.id === botanaBrand.venueId;
@@ -276,11 +277,31 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     setActiveMediaByItem((current) => ({ ...current, [itemId]: normalizedIndex }));
   }
 
+  function handleMediaTouchStart(itemId: string, clientX: number) {
+    touchStartX.current[itemId] = clientX;
+  }
+
+  function handleMediaTouchEnd(itemId: string, clientX: number, totalMedia: number) {
+    const startX = touchStartX.current[itemId];
+    delete touchStartX.current[itemId];
+
+    if (startX == null || totalMedia <= 1) {
+      return;
+    }
+
+    const deltaX = clientX - startX;
+    if (Math.abs(deltaX) < 42) {
+      return;
+    }
+
+    const currentIndex = getActiveMediaIndex(itemId, totalMedia);
+    setActiveMedia(itemId, deltaX < 0 ? currentIndex + 1 : currentIndex - 1, totalMedia);
+  }
+
   function renderMediaAsset(
     media: { type: string; src: string; alt: string } | undefined,
     fallbackAlt: string,
-    loading: "eager" | "lazy",
-    mode: "main" | "thumb" = "main"
+    loading: "eager" | "lazy"
   ) {
     if (!media) {
       return (
@@ -291,10 +312,6 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     }
 
     if (media.type === "video") {
-      if (mode === "thumb") {
-        return <video className="media-image" playsInline muted preload="metadata" src={media.src} />;
-      }
-
       return (
         <video className="media-image" controls playsInline preload="metadata">
           <source src={media.src} />
@@ -672,8 +689,20 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                       <div className="post-media">
                         <div className="media-badge">{item.displayBadge}</div>
                         <div className="media-carousel" aria-label={`${item.displayName} media`}>
-                          <div className="media-frame media-frame-main">
-                            {renderMediaAsset(primaryMedia, item.displayName, "eager", "main")}
+                          <div
+                            className="media-frame media-frame-main"
+                            onTouchStart={(event) =>
+                              handleMediaTouchStart(item.id, event.changedTouches[0]?.clientX ?? 0)
+                            }
+                            onTouchEnd={(event) =>
+                              handleMediaTouchEnd(
+                                item.id,
+                                event.changedTouches[0]?.clientX ?? 0,
+                                item.displayMedia.length
+                              )
+                            }
+                          >
+                            {renderMediaAsset(primaryMedia, item.displayName, "eager")}
                             {item.displayMedia.length > 1 ? (
                               <>
                                 <button
@@ -703,29 +732,6 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                             ) : null}
                           </div>
                         </div>
-                        {item.displayMedia.length > 1 ? (
-                          <div className="media-strip" aria-label={`${item.displayName} galería`}>
-                            {item.displayMedia.map((media, index) => (
-                              <button
-                                key={`${item.id}-${index}`}
-                                type="button"
-                                className={
-                                  index === activeMediaIndex
-                                    ? "media-frame media-frame-mini media-frame-thumb is-active"
-                                    : "media-frame media-frame-mini media-frame-thumb"
-                                }
-                                aria-label={`Ver media ${index + 1} de ${item.displayName}`}
-                                aria-pressed={index === activeMediaIndex}
-                                onClick={() => setActiveMedia(item.id, index, item.displayMedia.length)}
-                              >
-                                {renderMediaAsset(media, item.displayName, "lazy", "thumb")}
-                                <span className="media-frame-thumb-badge">
-                                  {media.type === "video" ? "Video" : `Foto ${index + 1}`}
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        ) : null}
                       </div>
                       <div className="post-body">
                         <div className="post-head">

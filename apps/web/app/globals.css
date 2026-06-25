@@ -347,21 +347,9 @@ h1 {
   background: linear-gradient(180deg, transparent, rgba(16, 19, 22, 0.88));
 }
 
-.media-strip {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(180px, 1fr);
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-
 .media-carousel {
   display: grid;
-}
-
-.media-frame-mini {
-  min-height: 160px;
+  touch-action: pan-y;
 }
 
 .media-frame-main {
@@ -412,29 +400,6 @@ h1 {
   background: rgba(16, 19, 22, 0.72);
   color: white;
   font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.media-frame-thumb {
-  padding: 0;
-  border: 2px solid transparent;
-  cursor: pointer;
-}
-
-.media-frame-thumb.is-active {
-  border-color: rgba(192, 3, 16, 0.68);
-  box-shadow: 0 0 0 4px rgba(192, 3, 16, 0.12);
-}
-
-.media-frame-thumb-badge {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: rgba(16, 19, 22, 0.68);
-  color: white;
-  font-size: 0.72rem;
   font-weight: 700;
 }
 

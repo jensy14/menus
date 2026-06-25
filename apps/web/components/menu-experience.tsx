@@ -835,6 +835,8 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       <header className="menu-topbar">
         <div className="menu-topbar-brand">
           <img className="menu-topbar-logo" src={botanaBrand.assets.mark} alt="Botana" />
+        </div>
+        <div className="menu-topbar-panel">
           <div className="menu-topbar-table" aria-label={`Mesa ${table.label} en ${table.area ?? "área general"}`}>
             <span className="menu-topbar-table-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" role="presentation" focusable="false">
@@ -846,36 +848,36 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
               <small>Mesa {table.label}</small>
             </span>
           </div>
-        </div>
-        <div className="menu-topbar-actions">
-          <button
-            className="menu-service-button"
-            onClick={() => void handleWaiterRequest("call_waiter")}
-            disabled={!sessionReady}
-          >
-            <span className="menu-service-button-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" role="presentation" focusable="false">
-                <path d="M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm-6.5 17a6.5 6.5 0 0 1 13 0H16a4 4 0 0 0-8 0H5.5Zm11.8-9.2 1.5-1.5 3.2 3.2-3.2 3.2-1.5-1.5 1-1h-3.3v-2.2h3.3l-1-1.2Z" />
-              </svg>
-            </span>
-            <span>{pendingAction === "call_waiter" ? "Llamando..." : "LLAMAR MESERO"}</span>
-          </button>
-          <button
-            className="cart-trigger"
-            type="button"
-            aria-label={`Abrir carrito con ${cartItems} productos`}
-            aria-haspopup="dialog"
-            aria-expanded={isCartOpen}
-            onClick={() => setIsCartOpen(true)}
-          >
-            <span className="cart-trigger-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" role="presentation" focusable="false">
-                <path d="M6 6h15l-1.5 7.5H8.4L7.6 9H5.2L4.5 6H2V4h3.1a1 1 0 0 1 .97.76L6.5 6ZM8.8 15a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8.9 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z" />
-              </svg>
-            </span>
-            <span className="cart-trigger-label">Carrito</span>
-            <strong className="cart-trigger-count">{cartItems}</strong>
-          </button>
+          <div className="menu-topbar-actions">
+            <button
+              className="menu-service-button"
+              onClick={() => void handleWaiterRequest("call_waiter")}
+              disabled={!sessionReady}
+            >
+              <span className="menu-service-button-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                  <path d="M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm-6.5 17a6.5 6.5 0 0 1 13 0H16a4 4 0 0 0-8 0H5.5Zm11.8-9.2 1.5-1.5 3.2 3.2-3.2 3.2-1.5-1.5 1-1h-3.3v-2.2h3.3l-1-1.2Z" />
+                </svg>
+              </span>
+              <span>{pendingAction === "call_waiter" ? "Llamando..." : "LLAMAR MESERO"}</span>
+            </button>
+            <button
+              className="cart-trigger"
+              type="button"
+              aria-label={`Abrir carrito con ${cartItems} productos`}
+              aria-haspopup="dialog"
+              aria-expanded={isCartOpen}
+              onClick={() => setIsCartOpen(true)}
+            >
+              <span className="cart-trigger-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                  <path d="M6 6h15l-1.5 7.5H8.4L7.6 9H5.2L4.5 6H2V4h3.1a1 1 0 0 1 .97.76L6.5 6ZM8.8 15a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Zm8.9 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z" />
+                </svg>
+              </span>
+              <span className="cart-trigger-label">Carrito</span>
+              <strong className="cart-trigger-count">{cartItems}</strong>
+            </button>
+          </div>
         </div>
       </header>
 

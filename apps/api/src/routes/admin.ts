@@ -84,6 +84,23 @@ function toBooleanValue(value: unknown, fallback = false) {
   return fallback;
 }
 
+function toStringArrayValue(value: unknown) {
+  if (Array.isArray(value)) {
+    return value
+      .map((entry) => toStringValue(entry, ""))
+      .filter((entry) => entry.length > 0);
+  }
+
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+  }
+
+  return [];
+}
+
 function ensureUploadDir() {
   return fs.mkdir(uploadRoot, { recursive: true });
 }
@@ -144,15 +161,23 @@ type MenuMediaPayload =
 
 async function readAdminMenuItemPayload(request: any) {
   if (!request.isMultipart()) {
-    const body = request.body as {
-      venueId?: string;
-      categoryId?: string;
-      name?: string;
-      description?: string;
-      price?: number | string;
-      etaMinutes?: number | string;
-      active?: boolean | string;
-      media?: Array<{
+      const body = request.body as {
+        venueId?: string;
+        categoryId?: string;
+        name?: string;
+        description?: string;
+        descriptionLong?: string;
+        ingredients?: unknown;
+        allergens?: unknown;
+        calories?: number | string | null;
+        price?: number | string;
+        offerPrice?: number | string | null;
+        offerLabel?: string;
+        featured?: boolean | string;
+        sortOrder?: number | string;
+        etaMinutes?: number | string;
+        active?: boolean | string;
+        media?: Array<{
         type?: string;
         src?: string;
         alt?: string;
@@ -160,15 +185,24 @@ async function readAdminMenuItemPayload(request: any) {
       }>;
     };
 
-    return {
-      venueId: toStringValue(body?.venueId),
-      categoryId: toStringValue(body?.categoryId),
-      name: toStringValue(body?.name),
-      description: toStringValue(body?.description),
-      price: toNumberValue(body?.price, 0),
-      etaMinutes: toNumberValue(body?.etaMinutes, 0),
-      active: toBooleanValue(body?.active, true),
-      media: (body?.media ?? []) as MenuMediaPayload[],
+      return {
+        venueId: toStringValue(body?.venueId),
+        categoryId: toStringValue(body?.categoryId),
+        name: toStringValue(body?.name),
+        description: toStringValue(body?.description),
+        descriptionLong: toStringValue(body?.descriptionLong),
+        ingredients: toStringArrayValue(body?.ingredients),
+        allergens: toStringArrayValue(body?.allergens),
+        calories: body?.calories === null ? null : toNumberValue(body?.calories, 0),
+        price: toNumberValue(body?.price, 0),
+        offerPrice:
+          body?.offerPrice === null || body?.offerPrice === "" ? null : toNumberValue(body?.offerPrice, 0),
+        offerLabel: toStringValue(body?.offerLabel),
+        featured: toBooleanValue(body?.featured, false),
+        sortOrder: toNumberValue(body?.sortOrder, 0),
+        etaMinutes: toNumberValue(body?.etaMinutes, 0),
+        active: toBooleanValue(body?.active, true),
+        media: (body?.media ?? []) as MenuMediaPayload[],
       uploadedFiles: new Map<string, UploadedMediaFile>()
     };
   }
@@ -185,25 +219,34 @@ async function readAdminMenuItemPayload(request: any) {
     fields[part.fieldname] = part.value;
   }
 
-  let media: MenuMediaPayload[] = [];
+    let media: MenuMediaPayload[] = [];
 
-  if (fields.media) {
-    try {
-      media = JSON.parse(fields.media) as typeof media;
+    if (fields.media) {
+      try {
+        media = JSON.parse(fields.media) as typeof media;
     } catch {
       media = [];
     }
   }
 
-  return {
-    venueId: toStringValue(fields.venueId),
-    categoryId: toStringValue(fields.categoryId),
-    name: toStringValue(fields.name),
-    description: toStringValue(fields.description),
-    price: toNumberValue(fields.price, 0),
-    etaMinutes: toNumberValue(fields.etaMinutes, 0),
-    active: toBooleanValue(fields.active, true),
-    media,
+    return {
+      venueId: toStringValue(fields.venueId),
+      categoryId: toStringValue(fields.categoryId),
+      name: toStringValue(fields.name),
+      description: toStringValue(fields.description),
+      descriptionLong: toStringValue(fields.descriptionLong),
+      ingredients: toStringArrayValue(fields.ingredients),
+      allergens: toStringArrayValue(fields.allergens),
+      calories: fields.calories === undefined || fields.calories === "" ? null : toNumberValue(fields.calories, 0),
+      price: toNumberValue(fields.price, 0),
+      offerPrice:
+        fields.offerPrice === undefined || fields.offerPrice === "" ? null : toNumberValue(fields.offerPrice, 0),
+      offerLabel: toStringValue(fields.offerLabel),
+      featured: toBooleanValue(fields.featured, false),
+      sortOrder: toNumberValue(fields.sortOrder, 0),
+      etaMinutes: toNumberValue(fields.etaMinutes, 0),
+      active: toBooleanValue(fields.active, true),
+      media,
     uploadedFiles
   };
 }
@@ -1113,10 +1156,18 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           categoryId: item.categoryId,
           name: item.name,
           price: toMoney(item.price),
+          offerPrice: item.offerPrice ? toMoney(item.offerPrice) : null,
+          offerLabel: item.offerLabel,
+          featured: item.featured,
+          sortOrder: item.sortOrder,
           likes: item._count.likes,
           ordersCount: item._count.orderItems,
           active: item.active,
           description: item.description,
+          descriptionLong: item.descriptionLong,
+          ingredients: (item.ingredients ?? []) as string[],
+          allergens: (item.allergens ?? []) as string[],
+          calories: item.calories,
           etaMinutes: item.etaMinutes,
           media: item.media.map((media) => ({
             type: media.type,
@@ -1416,7 +1467,15 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         categoryId,
         name,
         description,
+        descriptionLong: payload.descriptionLong || null,
+        ingredients: payload.ingredients,
+        allergens: payload.allergens,
+        calories: payload.calories ?? null,
         price: new Prisma.Decimal(price),
+        offerPrice: payload.offerPrice ? new Prisma.Decimal(payload.offerPrice) : null,
+        offerLabel: payload.offerLabel || null,
+        featured: payload.featured,
+        sortOrder: Math.max(0, Math.round(payload.sortOrder ?? 0)),
         etaMinutes: Math.max(0, Math.round(etaMinutes)),
         active: payload.active
       }
@@ -1459,7 +1518,15 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         categoryId: item.categoryId,
         name: item.name,
         description: item.description,
+        descriptionLong: item.descriptionLong,
+        ingredients: (item.ingredients ?? []) as string[],
+        allergens: (item.allergens ?? []) as string[],
+        calories: item.calories,
         price: toMoney(item.price),
+        offerPrice: item.offerPrice ? toMoney(item.offerPrice) : null,
+        offerLabel: item.offerLabel,
+        featured: item.featured,
+        sortOrder: item.sortOrder,
         etaMinutes: item.etaMinutes,
         active: item.active,
         createdAt: item.createdAt.toISOString(),
@@ -1493,7 +1560,21 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       data: {
         name: toStringValue(payload.name, existing.name),
         description: toStringValue(payload.description, existing.description),
+        descriptionLong: payload.descriptionLong === undefined ? existing.descriptionLong : payload.descriptionLong || null,
+        ingredients: payload.ingredients.length ? payload.ingredients : ((existing.ingredients ?? []) as string[]),
+        allergens: payload.allergens.length ? payload.allergens : ((existing.allergens ?? []) as string[]),
+        calories: payload.calories === undefined ? existing.calories : payload.calories,
         price: payload.price !== undefined ? new Prisma.Decimal(toNumberValue(payload.price, toNumber(existing.price))) : existing.price,
+        offerPrice:
+          payload.offerPrice === undefined
+            ? existing.offerPrice
+            : payload.offerPrice === null
+              ? null
+              : new Prisma.Decimal(payload.offerPrice),
+        offerLabel: payload.offerLabel === undefined ? existing.offerLabel : payload.offerLabel || null,
+        featured: typeof payload.featured === "boolean" ? payload.featured : existing.featured,
+        sortOrder:
+          payload.sortOrder === undefined ? existing.sortOrder : Math.max(0, Math.round(toNumberValue(payload.sortOrder, existing.sortOrder))),
         etaMinutes: payload.etaMinutes !== undefined ? Math.max(0, Math.round(toNumberValue(payload.etaMinutes, existing.etaMinutes))) : existing.etaMinutes,
         active: typeof payload.active === "boolean" ? payload.active : existing.active,
         categoryId: toStringValue(payload.categoryId, existing.categoryId)
@@ -1536,6 +1617,10 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         id: updated.id,
         name: updated.name,
         price: toMoney(updated.price),
+        offerPrice: updated.offerPrice ? toMoney(updated.offerPrice) : null,
+        offerLabel: updated.offerLabel,
+        featured: updated.featured,
+        sortOrder: updated.sortOrder,
         etaMinutes: updated.etaMinutes,
         active: updated.active
       }

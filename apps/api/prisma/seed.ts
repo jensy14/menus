@@ -239,7 +239,15 @@ async function main() {
       },
       update: {
         description: item.description,
+        descriptionLong: item.descriptionLong,
+        ingredients: item.ingredients,
+        allergens: item.allergens,
+        calories: item.calories,
         price: item.price,
+        offerPrice: item.offerPrice,
+        offerLabel: item.offerLabel,
+        featured: item.featured,
+        sortOrder: item.sortOrder,
         etaMinutes: item.etaMinutes,
         active: true
       },
@@ -248,7 +256,15 @@ async function main() {
         categoryId: category,
         name: item.name,
         description: item.description,
+        descriptionLong: item.descriptionLong,
+        ingredients: item.ingredients,
+        allergens: item.allergens,
+        calories: item.calories,
         price: item.price,
+        offerPrice: item.offerPrice,
+        offerLabel: item.offerLabel,
+        featured: item.featured,
+        sortOrder: item.sortOrder,
         etaMinutes: item.etaMinutes
       }
     });
@@ -270,27 +286,6 @@ async function main() {
         order: index
       }))
     });
-
-    await prisma.menuItemAllergen.deleteMany({
-      where: {
-        menuItemId: created.id
-      }
-    });
-
-    if (item.id === "item_pollo_criollo") {
-      await prisma.menuItemAllergen.createMany({
-        data: [
-          {
-            menuItemId: created.id,
-            label: "Gluten"
-          },
-          {
-            menuItemId: created.id,
-            label: "Lactosa"
-          }
-        ]
-      });
-    }
   }
 
   const session =
@@ -404,18 +399,26 @@ async function main() {
     });
   }
 
-  await prisma.itemLike.create({
-    data: {
+  await prisma.itemLike.deleteMany({
+    where: {
       sessionId: session.id,
-      menuItemId: itemIds.item_queso_fundido
+      menuItemId: {
+        in: [itemIds.item_queso_fundido, itemIds.item_batida_mango]
+      }
     }
   });
 
-  await prisma.itemLike.create({
-    data: {
-      sessionId: session.id,
-      menuItemId: itemIds.item_batida_mango
-    }
+  await prisma.itemLike.createMany({
+    data: [
+      {
+        sessionId: session.id,
+        menuItemId: itemIds.item_queso_fundido
+      },
+      {
+        sessionId: session.id,
+        menuItemId: itemIds.item_batida_mango
+      }
+    ]
   });
 
   void foodpark;

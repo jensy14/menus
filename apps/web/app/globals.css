@@ -395,12 +395,69 @@ h1 {
   font-size: 1.4rem;
 }
 
+.post-price-stack {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.post-price-list {
+  color: var(--muted);
+  font-size: 0.88rem;
+  text-decoration: line-through;
+}
+
+.post-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .post-meta,
 .cart-row,
 .cart-total {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+}
+
+.menu-item-details {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(16, 19, 22, 0.04);
+  border: 1px solid rgba(16, 19, 22, 0.08);
+}
+
+.menu-item-details summary {
+  list-style: none;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.menu-item-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-item-details-body {
+  display: grid;
+  gap: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.menu-item-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.menu-item-detail-grid strong {
+  display: block;
+  color: var(--ink);
+  margin-bottom: 4px;
 }
 
 .cart {
@@ -1541,6 +1598,10 @@ h1 {
   .cart-modal-controls {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .menu-item-detail-grid {
+    grid-template-columns: 1fr;
   }
 
   .menu-hero-top {

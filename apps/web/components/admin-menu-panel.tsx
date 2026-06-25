@@ -54,7 +54,15 @@ type MenuItemDraft = {
   categoryId: string;
   name: string;
   description: string;
+  descriptionLong: string;
+  ingredients: string;
+  allergens: string;
+  calories: string;
   price: string;
+  offerPrice: string;
+  offerLabel: string;
+  featured: boolean;
+  sortOrder: string;
   etaMinutes: string;
   mediaType: "image" | "video";
   media: Array<{
@@ -82,7 +90,15 @@ function createItemDraft(item?: AdminMenuCategory["items"][number], categoryId?:
       categoryId: item.categoryId,
       name: item.name,
       description: item.description,
+      descriptionLong: item.descriptionLong ?? "",
+      ingredients: (item.ingredients ?? []).join(", "),
+      allergens: (item.allergens ?? []).join(", "),
+      calories: item.calories === null ? "" : String(item.calories),
       price: item.price.toFixed(2),
+      offerPrice: item.offerPrice === null ? "" : item.offerPrice.toFixed(2),
+      offerLabel: item.offerLabel ?? "",
+      featured: item.featured,
+      sortOrder: String(item.sortOrder ?? 0),
       etaMinutes: String(item.etaMinutes),
       mediaType: media.some((entry) => entry.type === "video") ? "video" : "image",
       media: media.length
@@ -112,7 +128,15 @@ function createItemDraft(item?: AdminMenuCategory["items"][number], categoryId?:
     categoryId: categoryId ?? "",
     name: "",
     description: "",
+    descriptionLong: "",
+    ingredients: "",
+    allergens: "",
+    calories: "",
     price: "8.50",
+    offerPrice: "",
+    offerLabel: "",
+    featured: false,
+    sortOrder: "0",
     etaMinutes: "10",
     mediaType: "image",
     media: [
@@ -349,7 +373,15 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
       formData.append("categoryId", itemDraft.categoryId);
       formData.append("name", itemDraft.name);
       formData.append("description", itemDraft.description);
+      formData.append("descriptionLong", itemDraft.descriptionLong);
+      formData.append("ingredients", itemDraft.ingredients);
+      formData.append("allergens", itemDraft.allergens);
+      formData.append("calories", itemDraft.calories);
       formData.append("price", itemDraft.price);
+      formData.append("offerPrice", itemDraft.offerPrice);
+      formData.append("offerLabel", itemDraft.offerLabel);
+      formData.append("featured", String(itemDraft.featured));
+      formData.append("sortOrder", itemDraft.sortOrder);
       formData.append("etaMinutes", itemDraft.etaMinutes);
       formData.append("active", String(itemDraft.active));
       formData.append("media", JSON.stringify(mediaPayload));
@@ -387,7 +419,15 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
         const formData = buildMediaFormData();
         formData.set("name", itemDraft.name);
         formData.set("description", itemDraft.description);
+        formData.set("descriptionLong", itemDraft.descriptionLong);
+        formData.set("ingredients", itemDraft.ingredients);
+        formData.set("allergens", itemDraft.allergens);
+        formData.set("calories", itemDraft.calories);
         formData.set("price", itemDraft.price);
+        formData.set("offerPrice", itemDraft.offerPrice);
+        formData.set("offerLabel", itemDraft.offerLabel);
+        formData.set("featured", String(itemDraft.featured));
+        formData.set("sortOrder", itemDraft.sortOrder);
         formData.set("etaMinutes", itemDraft.etaMinutes);
         formData.set("active", String(itemDraft.active));
         formData.set("categoryId", itemDraft.categoryId);
@@ -658,8 +698,11 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                       <th>Plato</th>
                       <th>Categoría</th>
                       <th>Precio</th>
+                      <th>Oferta</th>
                       <th>Likes</th>
                       <th>Pedidos</th>
+                      <th>Orden</th>
+                      <th>Destacado</th>
                       <th>Estado</th>
                       <th />
                     </tr>
@@ -667,7 +710,7 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                   <tbody>
                     {pagedItems.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="admin-empty-inline">
+                        <td colSpan={10} className="admin-empty-inline">
                           No hay platos con esos filtros.
                         </td>
                       </tr>
@@ -704,8 +747,11 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                           </td>
                           <td>{item.categoryName}</td>
                           <td>{formatMoney(item.price)}</td>
+                          <td>{item.offerPrice ? `${formatMoney(item.offerPrice)} · ${item.offerLabel ?? "Oferta"}` : "—"}</td>
                           <td>{item.likes}</td>
                           <td>{item.ordersCount}</td>
+                          <td>{item.sortOrder}</td>
+                          <td>{item.featured ? "Sí" : "No"}</td>
                           <td>
                             <span className={`admin-status-chip ${item.active ? "is-success" : "is-muted"}`}>
                               {item.active ? "Activo" : "Inactivo"}
@@ -896,12 +942,23 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                       </label>
 
                       <label className="admin-field">
-                        <span>Descripción</span>
+                        <span>Descripción corta</span>
                         <textarea
                           className="admin-textarea"
                           rows={5}
                           value={itemDraft.description}
                           onChange={(event) => setItemDraft((current) => ({ ...current, description: event.target.value }))}
+                          disabled={!itemEditing}
+                        />
+                      </label>
+
+                      <label className="admin-field">
+                        <span>Descripción larga</span>
+                        <textarea
+                          className="admin-textarea"
+                          rows={5}
+                          value={itemDraft.descriptionLong}
+                          onChange={(event) => setItemDraft((current) => ({ ...current, descriptionLong: event.target.value }))}
                           disabled={!itemEditing}
                         />
                       </label>
@@ -929,6 +986,19 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                         </label>
 
                         <label className="admin-field">
+                          <span>Precio oferta</span>
+                          <input
+                            className="admin-input"
+                            type="number"
+                            step="0.01"
+                            value={itemDraft.offerPrice}
+                            onChange={(event) => setItemDraft((current) => ({ ...current, offerPrice: event.target.value }))}
+                            disabled={!itemEditing}
+                            placeholder="Opcional"
+                          />
+                        </label>
+
+                        <label className="admin-field">
                           <span>ETA min</span>
                           <input
                             className="admin-input"
@@ -938,7 +1008,80 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                             disabled={!itemEditing}
                           />
                         </label>
+
+                        <label className="admin-field">
+                          <span>Orden</span>
+                          <input
+                            className="admin-input"
+                            type="number"
+                            value={itemDraft.sortOrder}
+                            onChange={(event) => setItemDraft((current) => ({ ...current, sortOrder: event.target.value }))}
+                            disabled={!itemEditing}
+                          />
+                        </label>
                       </div>
+
+                      <label className="admin-field">
+                        <span>Etiqueta de oferta</span>
+                        <input
+                          className="admin-input"
+                          value={itemDraft.offerLabel}
+                          onChange={(event) => setItemDraft((current) => ({ ...current, offerLabel: event.target.value }))}
+                          disabled={!itemEditing}
+                          placeholder="Ej. 2x1, combo almuerzo"
+                        />
+                      </label>
+
+                      <div className="admin-field-grid">
+                        <label className="admin-field">
+                          <span>Destacado</span>
+                          <select
+                            className="admin-select"
+                            value={itemDraft.featured ? "yes" : "no"}
+                            onChange={(event) => setItemDraft((current) => ({ ...current, featured: event.target.value === "yes" }))}
+                            disabled={!itemEditing}
+                          >
+                            <option value="no">No</option>
+                            <option value="yes">Sí</option>
+                          </select>
+                        </label>
+
+                        <label className="admin-field">
+                          <span>Calorías</span>
+                          <input
+                            className="admin-input"
+                            type="number"
+                            value={itemDraft.calories}
+                            onChange={(event) => setItemDraft((current) => ({ ...current, calories: event.target.value }))}
+                            disabled={!itemEditing}
+                            placeholder="Opcional"
+                          />
+                        </label>
+                      </div>
+
+                      <label className="admin-field">
+                        <span>Ingredientes</span>
+                        <textarea
+                          className="admin-textarea"
+                          rows={3}
+                          value={itemDraft.ingredients}
+                          onChange={(event) => setItemDraft((current) => ({ ...current, ingredients: event.target.value }))}
+                          disabled={!itemEditing}
+                          placeholder="Queso, harina, pollo..."
+                        />
+                      </label>
+
+                      <label className="admin-field">
+                        <span>Alérgenos</span>
+                        <textarea
+                          className="admin-textarea"
+                          rows={3}
+                          value={itemDraft.allergens}
+                          onChange={(event) => setItemDraft((current) => ({ ...current, allergens: event.target.value }))}
+                          disabled={!itemEditing}
+                          placeholder="Gluten, lácteos..."
+                        />
+                      </label>
 
                       <label className="admin-field">
                         <span>Estado</span>

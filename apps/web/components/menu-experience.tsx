@@ -81,16 +81,30 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
 
   const displayItems = menu.items.map((item) => {
     const visual = isBotanaDemo ? getBotanaItemVisual(item.name) : null;
+    const displayPrice = visual?.offerPrice ?? item.offerPrice ?? visual?.price ?? item.price;
+    const displayListPrice = visual?.price ?? item.price;
 
     return {
       ...item,
       displayName: visual?.name ?? item.name,
       displayDescription: visual?.description ?? item.description,
-      displayPrice: visual?.price ?? item.price,
+      displayLongDescription: visual?.descriptionLong ?? item.descriptionLong,
+      displayIngredients: visual?.ingredients ?? item.ingredients,
+      displayAllergens: visual?.allergens ?? item.allergens,
+      displayCalories: visual?.calories ?? item.calories,
+      displayOfferPrice: visual?.offerPrice ?? item.offerPrice,
+      displayOfferLabel: visual?.offerLabel ?? item.offerLabel,
+      displayFeatured: visual?.featured ?? item.featured,
+      displaySortOrder: visual?.sortOrder ?? item.sortOrder,
+      displayPrice,
+      displayListPrice,
       displayLikes: item.likes,
       displayEtaMinutes: visual?.etaMinutes ?? item.etaMinutes,
       displayMedia: visual?.media.length ? visual.media : item.media,
-      displayBadge: visual?.badge ?? (item.media.length > 1 ? "Carrusel" : item.media[0]?.type ?? "image")
+      displayBadge:
+        visual?.badge ??
+        item.offerLabel ??
+        (item.media.length > 1 ? "Carrusel" : item.media[0]?.type ?? "image")
     };
   });
 
@@ -645,7 +659,17 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                             <h2>{item.displayName}</h2>
                             <p className="post-subtitle">{item.displayDescription}</p>
                           </div>
-                          <strong>${item.displayPrice.toFixed(2)}</strong>
+                          <div className="post-price-stack">
+                            {item.displayPrice !== item.displayListPrice ? (
+                              <span className="post-price-list">${item.displayListPrice.toFixed(2)}</span>
+                            ) : null}
+                            <strong>${item.displayPrice.toFixed(2)}</strong>
+                          </div>
+                        </div>
+                        <div className="post-badges">
+                          {item.displayFeatured ? <span className="media-badge">Destacado</span> : null}
+                          {item.displayOfferLabel ? <span className="media-badge">{item.displayOfferLabel}</span> : null}
+                          <span className="media-badge">{item.displayCalories ?? 0} cal</span>
                         </div>
                         <div className="post-actions">
                           <button
@@ -670,6 +694,30 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                           <span>Pedidos {item.ordersCount}</span>
                           <span>ETA {item.displayEtaMinutes} min</span>
                         </div>
+                        <details className="menu-item-details">
+                          <summary>Ver ingredientes y alérgenos</summary>
+                          <div className="menu-item-details-body">
+                            <p>{item.displayLongDescription}</p>
+                            <div className="menu-item-detail-grid">
+                              <div>
+                                <strong>Ingredientes</strong>
+                                <p>{item.displayIngredients.length ? item.displayIngredients.join(" · ") : "No especificados"}</p>
+                              </div>
+                              <div>
+                                <strong>Alérgenos</strong>
+                                <p>{item.displayAllergens.length ? item.displayAllergens.join(" · ") : "No especificados"}</p>
+                              </div>
+                              <div>
+                                <strong>Calorías</strong>
+                                <p>{item.displayCalories ?? "No disponible"} kcal</p>
+                              </div>
+                              <div>
+                                <strong>Orden visual</strong>
+                                <p>{item.displaySortOrder}</p>
+                              </div>
+                            </div>
+                          </div>
+                        </details>
                       </div>
                     </>
                   );

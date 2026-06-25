@@ -15,10 +15,10 @@ COPY packages/shared/src packages/shared/src
 RUN npm install
 
 COPY . .
+RUN mkdir -p apps/web/public && cp -R public/. apps/web/public/
 
 WORKDIR /app/apps/web
 
 EXPOSE 3000
 
 CMD ["npm", "run", "dev"]
-

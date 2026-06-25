@@ -158,23 +158,31 @@ model MenuCategory {
 }
 
 model MenuItem {
-  id           String            @id @default(cuid())
-  venueId      String
-  categoryId   String
-  name         String
-  description  String
-  price        Decimal
-  etaMinutes   Int               @default(0)
-  active       Boolean           @default(true)
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
-  venue        Venue             @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  category     MenuCategory      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  media        MenuItemMedia[]
-  allergens    MenuItemAllergen[]
-  orderItems   OrderItem[]
-  likes        ItemLike[]
-  cartItems    CartItem[]
+  id               String            @id @default(cuid())
+  venueId          String
+  categoryId       String
+  name             String
+  description      String
+  descriptionLong  String?
+  ingredients      Json?
+  allergens        Json?
+  calories         Int?
+  price            Decimal
+  offerPrice       Decimal?
+  offerLabel       String?
+  featured         Boolean           @default(false)
+  sortOrder        Int               @default(0)
+  etaMinutes       Int               @default(0)
+  active           Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  venue            Venue             @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  category         MenuCategory      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  media            MenuItemMedia[]
+  allergenEntries  MenuItemAllergen[]
+  orderItems       OrderItem[]
+  likes            ItemLike[]
+  cartItems        CartItem[]
 
   @@unique([venueId, name])
 }

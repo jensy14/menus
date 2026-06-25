@@ -1,0 +1,9 @@
+-- AlterTable
+ALTER TABLE "MenuItem" ADD COLUMN "descriptionLong" TEXT;
+ALTER TABLE "MenuItem" ADD COLUMN "ingredients" JSONB;
+ALTER TABLE "MenuItem" ADD COLUMN "allergens" JSONB;
+ALTER TABLE "MenuItem" ADD COLUMN "calories" INTEGER;
+ALTER TABLE "MenuItem" ADD COLUMN "offerPrice" DECIMAL(65,30);
+ALTER TABLE "MenuItem" ADD COLUMN "offerLabel" TEXT;
+ALTER TABLE "MenuItem" ADD COLUMN "featured" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "MenuItem" ADD COLUMN "sortOrder" INTEGER NOT NULL DEFAULT 0;

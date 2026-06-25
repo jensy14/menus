@@ -30,6 +30,15 @@ export function AdminDashboard({ overview, menu, areas, tables, kitchen, team }:
   const currentAreas = areas ?? [];
   const currentTables = tables ?? [];
   const currentTeam = team ?? [];
+  const menuItems = categories.flatMap((category) =>
+    category.items.map((item) => ({
+      ...item,
+      categoryName: category.name
+    }))
+  );
+  const topLiked = [...menuItems].sort((left, right) => right.likes - left.likes).slice(0, 3);
+  const topSold = [...menuItems].sort((left, right) => right.ordersCount - left.ordersCount).slice(0, 3);
+  const lowSold = [...menuItems].sort((left, right) => left.ordersCount - right.ordersCount).slice(0, 3);
 
   const summaryCards = [
     { label: "Órdenes abiertas", value: overview?.openOrders ?? 0 },
@@ -136,6 +145,78 @@ export function AdminDashboard({ overview, menu, areas, tables, kitchen, team }:
               ))
             )}
           </ul>
+        </article>
+      </section>
+
+      <section className="admin-section admin-dual-grid">
+        <article className="admin-card">
+          <div className="admin-card-head">
+            <div>
+              <p className="admin-section-kicker">Rendimiento</p>
+              <h3>Más pedidos</h3>
+            </div>
+          </div>
+          <ul className="admin-list">
+            {topSold.length === 0 ? (
+              <li className="admin-empty-inline">Sin datos todavía.</li>
+            ) : (
+              topSold.map((item) => (
+                <li key={item.id} className="admin-list-item">
+                  <div>
+                    <strong>{item.name}</strong>
+                    <p>{item.categoryName}</p>
+                  </div>
+                  <span className="admin-mini-chip">{item.ordersCount}</span>
+                </li>
+              ))
+            )}
+          </ul>
+        </article>
+
+        <article className="admin-card">
+          <div className="admin-card-head">
+            <div>
+              <p className="admin-section-kicker">Rendimiento</p>
+              <h3>Menos pedidos</h3>
+            </div>
+          </div>
+          <ul className="admin-list">
+            {lowSold.length === 0 ? (
+              <li className="admin-empty-inline">Sin datos todavía.</li>
+            ) : (
+              lowSold.map((item) => (
+                <li key={item.id} className="admin-list-item">
+                  <div>
+                    <strong>{item.name}</strong>
+                    <p>{item.categoryName}</p>
+                  </div>
+                  <span className="admin-mini-chip">{item.ordersCount}</span>
+                </li>
+              ))
+            )}
+          </ul>
+        </article>
+      </section>
+
+      <section className="admin-section">
+        <article className="admin-card">
+          <div className="admin-card-head">
+            <div>
+              <p className="admin-section-kicker">Likes</p>
+              <h3>Platos más valorados</h3>
+            </div>
+          </div>
+          <div className="admin-inline-pills">
+            {topLiked.length === 0 ? (
+              <span className="admin-empty-inline">Todavía no hay likes.</span>
+            ) : (
+              topLiked.map((item) => (
+                <span key={item.id} className="admin-mini-chip">
+                  {item.name} · {item.likes}
+                </span>
+              ))
+            )}
+          </div>
         </article>
       </section>
     </div>

@@ -60,7 +60,15 @@ export const botanaCategoryVisuals = [
 type SourcePresentation = {
   name: string;
   description: string;
+  descriptionLong: string;
+  ingredients: string[];
+  allergens: string[];
+  calories: number;
   price: number;
+  offerPrice: number | null;
+  offerLabel: string | null;
+  featured: boolean;
+  sortOrder: number;
   likes: number;
   etaMinutes: number;
   media: Array<{ type: "image" | "video"; src: string; alt: string }>;
@@ -72,7 +80,16 @@ export const botanaItemVisuals: Record<string, SourcePresentation> = {
     name: "Empanada de Queso Fundido",
     description:
       "Crujiente por fuera, con queso dominicano y mozzarella fundida. La favorita para empezar.",
+    descriptionLong:
+      "Empanada artesanal frita al momento, con masa de harina de trigo reposada, queso dominicano y mozzarella, terminada con un toque de mantequilla y especias suaves.",
+    ingredients: ["Harina de trigo", "Queso dominicano", "Mozzarella", "Mantequilla", "Especias suaves"],
+    allergens: ["Gluten", "Lácteos"],
+    calories: 420,
     price: 8.5,
+    offerPrice: 7.99,
+    offerLabel: "2x1 en la tarde",
+    featured: true,
+    sortOrder: 1,
     likes: 184,
     etaMinutes: 9,
     badge: "Más vendida",
@@ -93,7 +110,16 @@ export const botanaItemVisuals: Record<string, SourcePresentation> = {
     name: "Empanada Criolla de Pollo",
     description:
       "Relleno jugoso de pollo criollo, masa dorada y un toque de salsa de la casa.",
+    descriptionLong:
+      "Rellena con pollo criollo desmechado, sofrito de cebolla, ají dulce y un punto de salsa de la casa. Crujiente por fuera y suave por dentro.",
+    ingredients: ["Pollo criollo", "Cebolla", "Ají dulce", "Harina de trigo", "Salsa de la casa"],
+    allergens: ["Gluten", "Huevo"],
+    calories: 390,
     price: 9,
+    offerPrice: null,
+    offerLabel: null,
+    featured: true,
+    sortOrder: 2,
     likes: 162,
     etaMinutes: 10,
     badge: "Favorita del día",
@@ -114,7 +140,16 @@ export const botanaItemVisuals: Record<string, SourcePresentation> = {
     name: "Batida de Mango Botana",
     description:
       "Mango natural, hielo picado y un final cremoso para refrescar el pedido.",
+    descriptionLong:
+      "Batida fría de mango natural con base cremosa, hielo picado y un equilibrio suave de dulzor para acompañar platos salados o cerrar la visita.",
+    ingredients: ["Mango natural", "Leche evaporada", "Hielo", "Azúcar", "Vainilla"],
+    allergens: ["Lácteos"],
+    calories: 250,
     price: 5.5,
+    offerPrice: 4.99,
+    offerLabel: "Combo almuerzo",
+    featured: false,
+    sortOrder: 3,
     likes: 98,
     etaMinutes: 4,
     badge: "Para refrescar",
@@ -130,13 +165,21 @@ export const botanaItemVisuals: Record<string, SourcePresentation> = {
         alt: "Pedido social Botana"
       }
     ]
-  }
-  ,
+  },
   "Mojito de Mango": {
     name: "Batida de Mango Botana",
     description:
       "Mango natural, hielo picado y un final cremoso para refrescar el pedido.",
+    descriptionLong:
+      "Batida fría de mango natural con base cremosa, hielo picado y un equilibrio suave de dulzor para acompañar platos salados o cerrar la visita.",
+    ingredients: ["Mango natural", "Leche evaporada", "Hielo", "Azúcar", "Vainilla"],
+    allergens: ["Lácteos"],
+    calories: 250,
     price: 5.5,
+    offerPrice: 4.99,
+    offerLabel: "Combo almuerzo",
+    featured: false,
+    sortOrder: 3,
     likes: 98,
     etaMinutes: 4,
     badge: "Para refrescar",
@@ -175,7 +218,15 @@ export function getBotanaItemVisual(sourceName: string) {
     botanaItemVisuals[sourceName] ?? {
       name: sourceName,
       description: "Contenido Botana",
+      descriptionLong: "Contenido Botana",
+      ingredients: [],
+      allergens: [],
+      calories: 0,
       price: 0,
+      offerPrice: null,
+      offerLabel: null,
+      featured: false,
+      sortOrder: 0,
       likes: 0,
       etaMinutes: 0,
       badge: "Botana",

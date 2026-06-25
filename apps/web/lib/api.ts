@@ -30,7 +30,15 @@ type MenuItem = {
   categoryId: string;
   name: string;
   description: string;
+  descriptionLong: string;
+  ingredients: string[];
+  allergens: string[];
+  calories: number | null;
   price: number;
+  offerPrice: number | null;
+  offerLabel: string | null;
+  featured: boolean;
+  sortOrder: number;
   etaMinutes: number;
   likes: number;
   ordersCount: number;
@@ -275,10 +283,18 @@ export type AdminMenuCategory = {
     categoryId: string;
     name: string;
     price: number;
+    offerPrice: number | null;
+    offerLabel: string | null;
+    featured: boolean;
+    sortOrder: number;
     likes: number;
     ordersCount: number;
     active: boolean;
     description: string;
+    descriptionLong: string | null;
+    ingredients: string[];
+    allergens: string[];
+    calories: number | null;
     etaMinutes: number;
     media: Array<{
       type: string;
@@ -344,19 +360,28 @@ export async function createAdminMenuItem(
     categoryId: string;
     name: string;
     description: string;
+    descriptionLong?: string;
+    ingredients?: string[];
+    allergens?: string[];
+    calories?: number | null;
     price: number;
+    offerPrice?: number | null;
+    offerLabel?: string;
+    featured?: boolean;
+    sortOrder?: number;
     etaMinutes: number;
     active?: boolean;
     media?: Array<{ type: string; src: string; alt: string; order?: number }>;
   }
-    | FormData,
+  | FormData,
   headers?: HeadersInit
 ) {
-  return request<{ id: string; venueId: string; categoryId: string; name: string; description: string; price: number; etaMinutes: number; active: boolean }>(
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  return request<{ id: string; venueId: string; categoryId: string; name: string; description: string; descriptionLong: string | null; price: number; etaMinutes: number; active: boolean }>(
     "/v1/admin/menu/items",
     {
       method: "POST",
-      body: JSON.stringify(body)
+      body: isFormData ? body : JSON.stringify(body)
     },
     headers
   );
@@ -368,20 +393,29 @@ export async function updateAdminMenuItem(
     | {
     name?: string;
     description?: string;
+    descriptionLong?: string;
+    ingredients?: string[];
+    allergens?: string[];
+    calories?: number | null;
     price?: number;
+    offerPrice?: number | null;
+    offerLabel?: string | null;
+    featured?: boolean;
+    sortOrder?: number;
     etaMinutes?: number;
     active?: boolean;
     categoryId?: string;
     media?: Array<{ type: string; src: string; alt: string; order?: number }>;
   }
-    | FormData,
+  | FormData,
   headers?: HeadersInit
 ) {
-  return request<{ id: string; name: string; price: number; etaMinutes: number; active: boolean }>(
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  return request<{ id: string; name: string; price: number; offerPrice: number | null; etaMinutes: number; active: boolean }>(
     `/v1/admin/menu/items/${encodeURIComponent(itemId)}`,
     {
       method: "PATCH",
-      body: JSON.stringify(body)
+      body: isFormData ? body : JSON.stringify(body)
     },
     headers
   );

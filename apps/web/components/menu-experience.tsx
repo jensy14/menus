@@ -6,6 +6,7 @@ import {
   addCartItem,
   createGuestSession,
   getCart,
+  likeMenuItem,
   removeCartItem,
   requestWaiter,
   submitOrder,
@@ -49,6 +50,9 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [pendingCartItemId, setPendingCartItemId] = useState<string | null>(null);
+  const [likesByItem, setLikesByItem] = useState<Record<string, number>>(
+    Object.fromEntries(initialMenu.items.map((item) => [item.id, item.likes]))
+  );
   const [activeMediaByItem, setActiveMediaByItem] = useState<Record<string, number>>({});
   const touchStartX = useRef<Record<string, number>>({});
   const noteSaveTimers = useRef<Record<string, number>>({});
@@ -92,7 +96,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       displayFeatured: visualPresentation ? visualPresentation.featured ?? item.featured : item.featured,
       displayPrice,
       displayListPrice,
-      displayLikes: item.likes,
+      displayLikes: likesByItem[item.id] ?? item.likes,
       displayEtaMinutes: visualPresentation ? visualPresentation.etaMinutes ?? item.etaMinutes : item.etaMinutes,
       displayMedia: visualPresentation ? visualPresentation.media ?? item.media : item.media,
       displayBadge:
@@ -491,6 +495,26 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     }
   }
 
+  async function handleLike(itemId: string) {
+    if (!sessionId) {
+      setNotice({
+        tone: "info",
+        text: "Aún estamos preparando tu sesión."
+      });
+      return;
+    }
+
+    try {
+      const response = await likeMenuItem(sessionId, itemId);
+      setLikesByItem((current) => ({ ...current, [itemId]: response.likes }));
+    } catch (error) {
+      setNotice({
+        tone: "error",
+        text: error instanceof Error ? error.message : "No se pudo registrar el like"
+      });
+    }
+  }
+
   async function handleShare(itemId: string, itemName: string) {
     const link = `${window.location.origin}/menu/${code}?item=${itemId}`;
 
@@ -573,6 +597,9 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
             .map((item) => {
               const activeMediaIndex = getActiveMediaIndex(item.id, item.displayMedia.length);
               const primaryMedia = item.displayMedia[activeMediaIndex];
+              const itemCartQuantity = cart
+                .filter((cartLine) => cartLine.menuItemId === item.id)
+                .reduce((sum, cartLine) => sum + cartLine.quantity, 0);
 
               return (
                 <article
@@ -648,8 +675,45 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                     </div>
                     <p className="post-subtitle">{item.displayDescription}</p>
                     <div className="post-summary-row">
+                      <div className="post-inline-actions">
+                        <button
+                          type="button"
+                          className="post-icon-button"
+                          aria-label={`Dar like a ${item.displayName}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void handleLike(item.id);
+                          }}
+                        >
+                          <span aria-hidden="true">♥</span>
+                          <small>{item.displayLikes}</small>
+                        </button>
+                        <button
+                          type="button"
+                          className="post-icon-button"
+                          aria-label={`Compartir ${item.displayName}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void handleShare(item.id, item.displayName);
+                          }}
+                        >
+                          <span aria-hidden="true">↗</span>
+                        </button>
+                      </div>
                       <span className="post-summary-chip">{item.displayCalories ?? 0} cal</span>
-                      <span className="post-summary-link">Ver detalles</span>
+                      <button
+                        type="button"
+                        className="post-add-button"
+                        aria-label={`Agregar ${item.displayName} al carrito`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void handleAddItem(item.id);
+                        }}
+                        disabled={pendingItemId === item.id}
+                      >
+                        <span aria-hidden="true">＋</span>
+                        <strong>{itemCartQuantity}</strong>
+                      </button>
                     </div>
                   </div>
                 </article>

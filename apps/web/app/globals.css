@@ -279,11 +279,15 @@ h1 {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 244, 232, 0.96)),
     var(--surface-strong);
+  border: 1px solid rgba(16, 19, 22, 0.08);
 }
 
 .story-active {
-  border-color: rgba(192, 3, 16, 0.28);
-  transform: translateY(-2px);
+  color: white;
+  border-color: rgba(192, 3, 16, 0.6);
+  background: linear-gradient(135deg, var(--accent), var(--accent-bright));
+  box-shadow: 0 12px 24px rgba(192, 3, 16, 0.22);
+  transform: translateY(-1px);
 }
 
 .story-emoji {
@@ -370,6 +374,7 @@ h1 {
   height: 100%;
   display: block;
   object-fit: cover;
+  object-position: center center;
 }
 
 .media-carousel-control {
@@ -470,6 +475,7 @@ h1 {
 
 .post-summary-row {
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .post-summary-chip {
@@ -484,10 +490,42 @@ h1 {
   font-weight: 700;
 }
 
-.post-summary-link {
-  color: var(--accent);
-  font-size: 0.82rem;
+.post-inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.post-icon-button,
+.post-add-button {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(16, 19, 22, 0.06);
+  color: var(--ink);
+  border: 1px solid rgba(16, 19, 22, 0.08);
+}
+
+.post-icon-button span,
+.post-add-button span {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.post-icon-button small,
+.post-add-button strong {
+  font-size: 0.78rem;
   font-weight: 700;
+}
+
+.post-add-button {
+  margin-left: auto;
+  background: linear-gradient(135deg, rgba(192, 3, 16, 0.1), rgba(250, 33, 33, 0.12));
+  border-color: rgba(192, 3, 16, 0.18);
 }
 
 .menu-item-details {

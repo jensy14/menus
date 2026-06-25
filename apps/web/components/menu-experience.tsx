@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
 import { botanaBrand, getBotanaCategoryVisual, getBotanaItemVisual } from "@menus/shared";
 import {
   addCartItem,
@@ -46,6 +46,10 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const [cart, setCart] = useState<CartLine[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [selectedItemQuantity, setSelectedItemQuantity] = useState(1);
+  const [selectedItemNote, setSelectedItemNote] = useState("");
+  const [lightboxScale, setLightboxScale] = useState(1);
+  const [lightboxMedia, setLightboxMedia] = useState<{ type: string; src: string; alt: string } | null>(null);
   const [notice, setNotice] = useState<NoticeState>({ tone: "idle", text: "" });
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -56,11 +60,14 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const [likedItemIds, setLikedItemIds] = useState<string[]>([]);
   const [activeMediaByItem, setActiveMediaByItem] = useState<Record<string, number>>({});
   const touchStartX = useRef<Record<string, number>>({});
+  const pinchStartDistance = useRef<number | null>(null);
+  const pinchStartScale = useRef(1);
   const noteSaveTimers = useRef<Record<string, number>>({});
   const cartRef = useRef<CartLine[]>([]);
   const isBotanaDemo = venue.id === botanaBrand.venueId;
   const restaurantAccent = initialMenu.venue?.baseColor ?? venue.baseColor ?? botanaBrand.colors.red;
   const accentStyle = { ["--restaurant-accent" as string]: restaurantAccent } as CSSProperties;
+  const sessionStorageKey = `menus-session:${code}`;
 
   const displayCategories = [
     {
@@ -135,6 +142,49 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     const active = activeCategory === categoryId;
 
     return ["story", compact ? "story-compact" : "", active ? "story-active" : ""].filter(Boolean).join(" ");
+  }
+
+  async function createFreshSession(showReadyNotice = false) {
+    const response = await createGuestSession(code);
+    window.localStorage.setItem(sessionStorageKey, response.sessionId);
+    setSessionId(response.sessionId);
+    setSessionReady(true);
+    if (showReadyNotice) {
+      setNotice({
+        tone: "success",
+        text: `Mesa ${table.label} lista para pedir.`
+      });
+    }
+    return response.sessionId;
+  }
+
+  async function ensureValidSession(currentSessionId: string | null, reason: string) {
+    if (currentSessionId) {
+      return currentSessionId;
+    }
+
+    setNotice({
+      tone: "info",
+      text: reason
+    });
+
+    return createFreshSession();
+  }
+
+  async function recoverSessionAfterFailure(error: unknown, fallbackMessage: string) {
+    const message = error instanceof Error ? error.message : fallbackMessage;
+    if (!/session not found/i.test(message)) {
+      throw error;
+    }
+
+    window.localStorage.removeItem(sessionStorageKey);
+    setSessionId(null);
+    setCart([]);
+    setNotice({
+      tone: "info",
+      text: "Reiniciando tu sesión de mesa..."
+    });
+    return createFreshSession();
   }
 
   function mapCartItems(items: CartItemResponse[]) {
@@ -224,6 +274,109 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     return <img className="media-image" src={media.src} alt={media.alt || fallbackAlt} loading={loading} />;
   }
 
+  function renderMediaDots(totalMedia: number, activeIndex: number) {
+    if (totalMedia <= 1) {
+      return null;
+    }
+
+    return (
+      <div className="media-carousel-dots" aria-hidden="true">
+        {Array.from({ length: totalMedia }, (_, index) => (
+          <span
+            key={index}
+            className={index === activeIndex ? "media-carousel-dot media-carousel-dot-active" : "media-carousel-dot"}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  function renderMediaCarousel(args: {
+    itemId: string;
+    itemName: string;
+    media: Array<{ type: string; src: string; alt: string }>;
+    loading: "eager" | "lazy";
+    stopPropagation?: boolean;
+    overlay?: ReactNode;
+    onMediaClick?: (media: { type: string; src: string; alt: string } | undefined) => void;
+  }) {
+    const { itemId, itemName, media, loading, stopPropagation = false, overlay, onMediaClick } = args;
+    const activeIndex = getActiveMediaIndex(itemId, media.length);
+    const activeMedia = media[activeIndex];
+
+    return (
+      <div className="media-carousel" aria-label={`${itemName} media`}>
+        <div
+          className="media-frame media-frame-main"
+          onTouchStart={(event) => handleMediaTouchStart(itemId, event.changedTouches[0]?.clientX ?? 0)}
+          onTouchEnd={(event) => handleMediaTouchEnd(itemId, event.changedTouches[0]?.clientX ?? 0, media.length)}
+        >
+          <div
+            className="media-carousel-track"
+            style={{ transform: `translateX(-${activeIndex * 100}%)` }}
+          >
+            {media.length > 0
+              ? media.map((entry, index) => (
+                  <div key={`${itemId}-${index}`} className="media-carousel-slide">
+                    {renderMediaAsset(entry, itemName, loading)}
+                  </div>
+                ))
+              : (
+                  <div className="media-carousel-slide">
+                    {renderMediaAsset(undefined, itemName, loading)}
+                  </div>
+                )}
+          </div>
+          {onMediaClick && activeMedia?.type !== "video" ? (
+            <button
+              className="media-carousel-zoom-hit"
+              type="button"
+              aria-label={`Ampliar imagen de ${itemName}`}
+              onClick={(event) => {
+                if (stopPropagation) {
+                  event.stopPropagation();
+                }
+                onMediaClick(activeMedia);
+              }}
+            />
+          ) : null}
+          {overlay ? <div className="media-carousel-overlay">{overlay}</div> : null}
+          {media.length > 1 ? (
+            <>
+              <button
+                className="media-carousel-control media-carousel-control-prev"
+                type="button"
+                aria-label={`Ver media anterior de ${itemName}`}
+                onClick={(event) => {
+                  if (stopPropagation) {
+                    event.stopPropagation();
+                  }
+                  setActiveMedia(itemId, activeIndex - 1, media.length);
+                }}
+              >
+                ‹
+              </button>
+              <button
+                className="media-carousel-control media-carousel-control-next"
+                type="button"
+                aria-label={`Ver media siguiente de ${itemName}`}
+                onClick={(event) => {
+                  if (stopPropagation) {
+                    event.stopPropagation();
+                  }
+                  setActiveMedia(itemId, activeIndex + 1, media.length);
+                }}
+              >
+                ›
+              </button>
+              {renderMediaDots(media.length, activeIndex)}
+            </>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
   useEffect(() => {
     cartRef.current = cart;
   }, [cart]);
@@ -246,8 +399,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   }, [code]);
 
   useEffect(() => {
-    const storageKey = `menus-session:${code}`;
-    const stored = window.localStorage.getItem(storageKey);
+    const stored = window.localStorage.getItem(sessionStorageKey);
 
     if (stored) {
       setSessionId(stored);
@@ -257,19 +409,11 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
 
     let cancelled = false;
 
-    createGuestSession(code)
+    createFreshSession(true)
       .then((response) => {
         if (cancelled) {
           return;
         }
-
-        window.localStorage.setItem(storageKey, response.sessionId);
-        setSessionId(response.sessionId);
-        setSessionReady(true);
-        setNotice({
-          tone: "success",
-          text: `Mesa ${table.label} lista para pedir.`
-        });
       })
       .catch((error: Error) => {
         if (cancelled) {
@@ -286,7 +430,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     return () => {
       cancelled = true;
     };
-  }, [code, table.label]);
+  }, [code, sessionStorageKey, table.label]);
 
   useEffect(() => {
     if (!sessionId) {
@@ -303,9 +447,24 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
 
         setCart(mapCartItems(response.items));
       })
-      .catch(() => {
-        if (!cancelled) {
-          setCart([]);
+      .catch(async (error) => {
+        if (cancelled) {
+          return;
+        }
+
+        try {
+          const nextSessionId = await recoverSessionAfterFailure(error, "No se pudo cargar el carrito");
+          if (cancelled) {
+            return;
+          }
+          const response = await getCart(nextSessionId);
+          if (!cancelled) {
+            setCart(mapCartItems(response.items));
+          }
+        } catch {
+          if (!cancelled) {
+            setCart([]);
+          }
         }
       });
 
@@ -326,6 +485,19 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       document.body.style.overflow = previousOverflow;
     };
   }, [isCartOpen, selectedItem]);
+
+  useEffect(() => {
+    if (!selectedItemId) {
+      setSelectedItemQuantity(1);
+      setSelectedItemNote("");
+      setLightboxMedia(null);
+      setLightboxScale(1);
+      return;
+    }
+
+    setSelectedItemQuantity(1);
+    setSelectedItemNote("");
+  }, [selectedItemId]);
 
   useEffect(() => {
     if (!isCartOpen && !selectedItem) {
@@ -359,21 +531,21 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const cartTotal = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   const estimatedMinutes = cart.length === 0 ? 0 : Math.max(...cart.map((item) => item.etaMinutes));
 
-  async function handleAddItem(itemId: string) {
-    if (!sessionId) {
-      setNotice({
-        tone: "info",
-        text: "Preparando tu sesión..."
-      });
-      return;
-    }
-
+  async function handleAddItem(itemId: string, quantity = 1, notes?: string) {
     setPendingItemId(itemId);
     try {
-      const response = await addCartItem(sessionId, itemId, 1);
+      let activeSessionId = await ensureValidSession(sessionId, "Preparando tu sesión...");
+      let response: CartResponse;
+
+      try {
+        response = await addCartItem(activeSessionId, itemId, quantity, notes?.trim() ? notes.trim() : null);
+      } catch (error) {
+        activeSessionId = await recoverSessionAfterFailure(error, "No se pudo agregar el plato");
+        response = await addCartItem(activeSessionId, itemId, quantity, notes?.trim() ? notes.trim() : null);
+      }
+
       setCart(mapCartItems(response.items));
       setSelectedItemId(null);
-      setIsCartOpen(true);
       setNotice({
         tone: "success",
         text: "Plato agregado al carrito."
@@ -592,10 +764,89 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     });
   }
 
+  function openMediaLightbox(media: { type: string; src: string; alt: string } | undefined) {
+    if (!media || media.type === "video") {
+      return;
+    }
+
+    setLightboxMedia(media);
+    setLightboxScale(1);
+  }
+
+  function getPinchDistance(touches: { clientX: number; clientY: number }[]) {
+    if (touches.length < 2) {
+      return 0;
+    }
+
+    const [first, second] = touches;
+    return Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY);
+  }
+
+  function handleLightboxTouchStart(touches: TouchEvent<HTMLDivElement>["touches"]) {
+    if (touches.length < 2) {
+      pinchStartDistance.current = null;
+      pinchStartScale.current = lightboxScale;
+      return;
+    }
+
+    pinchStartDistance.current = getPinchDistance([
+      { clientX: touches[0].clientX, clientY: touches[0].clientY },
+      { clientX: touches[1].clientX, clientY: touches[1].clientY }
+    ]);
+    pinchStartScale.current = lightboxScale;
+  }
+
+  function handleLightboxTouchMove(event: TouchEvent<HTMLDivElement>) {
+    if (event.touches.length < 2 || pinchStartDistance.current == null) {
+      return;
+    }
+
+    event.preventDefault();
+    const nextDistance = getPinchDistance([
+      { clientX: event.touches[0].clientX, clientY: event.touches[0].clientY },
+      { clientX: event.touches[1].clientX, clientY: event.touches[1].clientY }
+    ]);
+
+    if (!nextDistance) {
+      return;
+    }
+
+    const ratio = nextDistance / pinchStartDistance.current;
+    const nextScale = Math.min(3, Math.max(1, pinchStartScale.current * ratio));
+    setLightboxScale(nextScale);
+  }
+
+  function handleLightboxTouchEnd(touches: TouchEvent<HTMLDivElement>["touches"]) {
+    if (touches.length >= 2) {
+      pinchStartDistance.current = getPinchDistance([
+        { clientX: touches[0].clientX, clientY: touches[0].clientY },
+        { clientX: touches[1].clientX, clientY: touches[1].clientY }
+      ]);
+      pinchStartScale.current = lightboxScale;
+      return;
+    }
+
+    pinchStartDistance.current = null;
+    pinchStartScale.current = lightboxScale;
+  }
+
   return (
     <main className="menu-shell" style={accentStyle}>
-      <section className="menu-topbar">
-        <img className="menu-topbar-logo" src={botanaBrand.assets.mark} alt="Botana" />
+      <header className="menu-topbar">
+        <div className="menu-topbar-brand">
+          <img className="menu-topbar-logo" src={botanaBrand.assets.mark} alt="Botana" />
+          <div className="menu-topbar-table" aria-label={`Mesa ${table.label} en ${table.area ?? "área general"}`}>
+            <span className="menu-topbar-table-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                <path d="M7 4h10a2 2 0 0 1 2 2v2H5V6a2 2 0 0 1 2-2Zm-2 6h14v2h-2v7h-2v-5H9v5H7v-7H5v-2Zm3-1V8h6v1H8Z" />
+              </svg>
+            </span>
+            <span className="menu-topbar-table-text">
+              <strong>{table.area ?? "Área general"}</strong>
+              <small>Mesa {table.label}</small>
+            </span>
+          </div>
+        </div>
         <div className="menu-topbar-actions">
           <button
             className="menu-service-button"
@@ -626,11 +877,25 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
             <strong className="cart-trigger-count">{cartItems}</strong>
           </button>
         </div>
-      </section>
+      </header>
 
       <div className="menu-screenreader-notice" aria-live="polite">
         {notice.text || (sessionReady ? `Mesa ${table.label} lista para pedir` : "Preparando sesión...")}
       </div>
+
+      {notice.text ? (
+        <div
+          className={
+            notice.tone === "success"
+              ? "notice notice-success"
+              : notice.tone === "error"
+                ? "notice notice-error"
+                : "notice notice-info"
+          }
+        >
+          {notice.text}
+        </div>
+      ) : null}
 
       <section className="stories stories-wide">
         {displayCategories.map((category) => (
@@ -647,8 +912,6 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       <section className="menu-layout">
         <div className="feed feed-menu">
           {visibleItems.map((item) => {
-              const activeMediaIndex = getActiveMediaIndex(item.id, item.displayMedia.length);
-              const primaryMedia = item.displayMedia[activeMediaIndex];
               const isLiked = likedItemIds.includes(item.id);
 
               return (
@@ -666,52 +929,13 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                   }}
                 >
                   <div className="post-media">
-                    <div className="media-carousel" aria-label={`${item.displayName} media`}>
-                      <div
-                        className="media-frame media-frame-main"
-                        onTouchStart={(event) =>
-                          handleMediaTouchStart(item.id, event.changedTouches[0]?.clientX ?? 0)
-                        }
-                        onTouchEnd={(event) =>
-                          handleMediaTouchEnd(
-                            item.id,
-                            event.changedTouches[0]?.clientX ?? 0,
-                            item.displayMedia.length
-                          )
-                        }
-                      >
-                        {renderMediaAsset(primaryMedia, item.displayName, "eager")}
-                        {item.displayMedia.length > 1 ? (
-                          <>
-                            <button
-                              className="media-carousel-control media-carousel-control-prev"
-                              type="button"
-                              aria-label={`Ver media anterior de ${item.displayName}`}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setActiveMedia(item.id, activeMediaIndex - 1, item.displayMedia.length);
-                              }}
-                            >
-                              ‹
-                            </button>
-                            <button
-                              className="media-carousel-control media-carousel-control-next"
-                              type="button"
-                              aria-label={`Ver media siguiente de ${item.displayName}`}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setActiveMedia(item.id, activeMediaIndex + 1, item.displayMedia.length);
-                              }}
-                            >
-                              ›
-                            </button>
-                            <div className="media-carousel-counter">
-                              {activeMediaIndex + 1}/{item.displayMedia.length}
-                            </div>
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
+                    {renderMediaCarousel({
+                      itemId: item.id,
+                      itemName: item.displayName,
+                      media: item.displayMedia,
+                      loading: "eager",
+                      stopPropagation: true
+                    })}
                   </div>
                   <div className="post-body">
                     <div className="post-head">
@@ -902,98 +1126,54 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
             aria-labelledby="item-modal-title"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="menu-modal-head">
-              <div>
-                <p className="eyebrow">Detalle del plato</p>
-                <h2 id="item-modal-title">{selectedItem.displayName}</h2>
-                <p className="menu-modal-subtitle">{selectedItem.displayLongDescription}</p>
-              </div>
-              <button className="ghost small" onClick={() => setSelectedItemId(null)}>
-                Cerrar
-              </button>
-            </div>
-
             <div className="menu-item-modal-media">
-              <div
-                className="media-frame media-frame-main"
-                onTouchStart={(event) =>
-                  handleMediaTouchStart(selectedItem.id, event.changedTouches[0]?.clientX ?? 0)
-                }
-                onTouchEnd={(event) =>
-                  handleMediaTouchEnd(
-                    selectedItem.id,
-                    event.changedTouches[0]?.clientX ?? 0,
-                    selectedItem.displayMedia.length
-                  )
-                }
+              <button
+                className="menu-item-modal-close"
+                type="button"
+                aria-label="Cerrar detalle"
+                onClick={() => setSelectedItemId(null)}
               >
-                {renderMediaAsset(
-                  selectedItem.displayMedia[
-                    getActiveMediaIndex(selectedItem.id, selectedItem.displayMedia.length)
-                  ],
-                  selectedItem.displayName,
-                  "eager"
-                )}
-                {selectedItem.displayMedia.length > 1 ? (
-                  <>
-                    <button
-                      className="media-carousel-control media-carousel-control-prev"
-                      type="button"
-                      aria-label={`Ver media anterior de ${selectedItem.displayName}`}
-                      onClick={() =>
-                        setActiveMedia(
-                          selectedItem.id,
-                          getActiveMediaIndex(selectedItem.id, selectedItem.displayMedia.length) - 1,
-                          selectedItem.displayMedia.length
-                        )
-                      }
-                    >
-                      ‹
-                    </button>
-                    <button
-                      className="media-carousel-control media-carousel-control-next"
-                      type="button"
-                      aria-label={`Ver media siguiente de ${selectedItem.displayName}`}
-                      onClick={() =>
-                        setActiveMedia(
-                          selectedItem.id,
-                          getActiveMediaIndex(selectedItem.id, selectedItem.displayMedia.length) + 1,
-                          selectedItem.displayMedia.length
-                        )
-                      }
-                    >
-                      ›
-                    </button>
-                    <div className="media-carousel-counter">
-                      {getActiveMediaIndex(selectedItem.id, selectedItem.displayMedia.length) + 1}/
-                      {selectedItem.displayMedia.length}
+                ×
+              </button>
+              {renderMediaCarousel({
+                itemId: selectedItem.id,
+                itemName: selectedItem.displayName,
+                media: selectedItem.displayMedia,
+                loading: "eager",
+                onMediaClick: openMediaLightbox,
+                overlay: (
+                  <div className="menu-item-modal-media-summary">
+                    <div className="menu-item-modal-meta-badges">
+                      <span className="post-summary-chip">{selectedItem.displayCalories ?? 0} cal</span>
+                      <span className="post-summary-chip">{selectedItem.displayLikes} likes</span>
                     </div>
-                  </>
-                ) : null}
-              </div>
+                    <div className="menu-item-modal-price-badge">
+                      {selectedItem.displayPrice !== selectedItem.displayListPrice ? (
+                        <span className="menu-item-modal-list-price">${selectedItem.displayListPrice.toFixed(2)}</span>
+                      ) : null}
+                      <strong>${selectedItem.displayPrice.toFixed(2)}</strong>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
 
-            <div className="menu-item-modal-summary">
-              <div className="post-price-stack">
-                {selectedItem.displayPrice !== selectedItem.displayListPrice ? (
-                  <span className="post-price-list">${selectedItem.displayListPrice.toFixed(2)}</span>
-                ) : null}
-                <strong>${selectedItem.displayPrice.toFixed(2)}</strong>
-              </div>
-              <span className="post-summary-chip">{selectedItem.displayCalories ?? 0} kcal</span>
-              <span className="post-summary-chip">ETA {selectedItem.displayEtaMinutes} min</span>
-            </div>
-
-            <div className="menu-item-detail-grid">
-              <div>
-                <strong>Ingredientes</strong>
-                <p>
-                  {selectedItem.displayIngredients.length
-                    ? selectedItem.displayIngredients.join(" · ")
-                    : "No especificados"}
+            <div className="menu-item-modal-body">
+              <div className="menu-item-modal-copy">
+                <h2 id="item-modal-title">{selectedItem.displayName}</h2>
+                <p className="menu-modal-subtitle">
+                  {selectedItem.displayDescription || selectedItem.displayLongDescription || "Sin descripción"}
                 </p>
               </div>
-              <div>
+
+              {selectedItem.displayLongDescription ? (
+                <div className="menu-item-modal-section">
+                  <strong>Descripción</strong>
+                  <p>{selectedItem.displayLongDescription}</p>
+                </div>
+              ) : null}
+
+              <div className="menu-item-modal-section">
                 <strong>Alérgenos</strong>
                 <p>
                   {selectedItem.displayAllergens.length
@@ -1001,19 +1181,77 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                     : "No especificados"}
                 </p>
               </div>
+
+              <label className="menu-item-modal-section menu-item-modal-note">
+                <strong>Nota para cocina</strong>
+                <textarea
+                  className="menu-item-modal-textarea"
+                  value={selectedItemNote}
+                  onChange={(event) => setSelectedItemNote(event.target.value)}
+                  placeholder="Ejemplo: Sin cebolla ni mayonesa"
+                  rows={3}
+                />
+              </label>
             </div>
 
-            <div className="menu-item-modal-actions">
+            <div className="menu-item-modal-footer">
+              <label className="menu-item-modal-qty">
+                <span>Cantidad</span>
+                <select
+                  className="admin-select"
+                  value={selectedItemQuantity}
+                  onChange={(event) => setSelectedItemQuantity(Number(event.target.value))}
+                >
+                  {Array.from({ length: 10 }, (_, index) => index + 1).map((quantity) => (
+                    <option key={quantity} value={quantity}>
+                      {quantity}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <button
-                className="primary"
-                onClick={() => void handleAddItem(selectedItem.id)}
+                className="primary menu-item-modal-submit"
+                onClick={() => void handleAddItem(selectedItem.id, selectedItemQuantity, selectedItemNote)}
                 disabled={pendingItemId === selectedItem.id}
               >
-                {pendingItemId === selectedItem.id ? "Agregando..." : "Agregar al carrito"}
+                {pendingItemId === selectedItem.id
+                  ? "Agregando..."
+                  : `Agregar ${selectedItemQuantity} al carrito`}
               </button>
-              <button className="ghost" onClick={() => void handleShare(selectedItem.id, selectedItem.displayName)}>
-                Compartir
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {lightboxMedia ? (
+        <div className="menu-media-lightbox" role="presentation" onClick={() => setLightboxMedia(null)}>
+          <section
+            className="menu-media-lightbox-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Imagen ampliada del plato"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="menu-media-lightbox-head">
+              <p className="menu-media-lightbox-hint">Usa dos dedos para zoom</p>
+              <button type="button" className="menu-media-lightbox-close" onClick={() => setLightboxMedia(null)}>
+                ×
               </button>
+            </div>
+            <div
+              className="menu-media-lightbox-body"
+              onTouchStart={(event) => handleLightboxTouchStart(event.touches)}
+              onTouchMove={handleLightboxTouchMove}
+              onTouchEnd={(event) => handleLightboxTouchEnd(event.touches)}
+            >
+              <div className="menu-media-lightbox-zoom-wrap">
+                <img
+                  src={lightboxMedia.src}
+                  alt={lightboxMedia.alt || selectedItem?.displayName || "Imagen del plato"}
+                  style={{ transform: `scale(${lightboxScale})` }}
+                />
+              </div>
             </div>
           </section>
         </div>

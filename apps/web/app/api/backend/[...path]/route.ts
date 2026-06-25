@@ -24,7 +24,10 @@ const hopByHopHeaders = new Set([
 async function proxyRequest(request: NextRequest, context: RouteContext) {
   const params = await Promise.resolve(context.params);
   const targetPath = params.path?.join("/") ?? "";
-  const targetUrl = new URL(targetPath, backendBaseUrl);
+  const normalizedBaseUrl = backendBaseUrl.replace(/\/+$/, "");
+  const targetUrl = new URL(
+    targetPath.length > 0 ? `${normalizedBaseUrl}/${targetPath}` : `${normalizedBaseUrl}/`
+  );
   targetUrl.search = request.nextUrl.search;
 
   const headers = new Headers(request.headers);

@@ -154,10 +154,15 @@ export async function createGuestSession(code: string) {
   });
 }
 
-export async function addCartItem(sessionId: string, menuItemId: string, quantity = 1) {
+export async function addCartItem(
+  sessionId: string,
+  menuItemId: string,
+  quantity = 1,
+  notes?: string | null
+) {
   return request<CartResponse>(`/v1/public/carts/${encodeURIComponent(sessionId)}/items`, {
     method: "POST",
-    body: JSON.stringify({ menuItemId, quantity })
+    body: JSON.stringify({ menuItemId, quantity, notes })
   });
 }
 

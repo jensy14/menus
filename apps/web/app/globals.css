@@ -272,6 +272,19 @@ h1 {
   gap: 10px;
 }
 
+.menu-filters-sticky {
+  position: sticky;
+  top: 168px;
+  z-index: 34;
+  display: grid;
+  gap: 12px;
+  padding: 10px 0 12px;
+  background:
+    linear-gradient(180deg, rgba(247, 239, 228, 0.92), rgba(247, 239, 228, 0.86)),
+    var(--bg);
+  backdrop-filter: blur(14px);
+}
+
 .menu-filter-field {
   display: grid;
   gap: 8px;
@@ -920,7 +933,7 @@ h1 {
 }
 
 .menu-topbar-logo {
-  width: min(98px, 28vw);
+  width: min(128px, 36vw);
   height: auto;
   object-fit: contain;
 }
@@ -929,6 +942,7 @@ h1 {
   display: grid;
   gap: 8px;
   min-width: 0;
+  justify-items: end;
 }
 
 .menu-topbar-table {
@@ -936,7 +950,7 @@ h1 {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 10px;
   align-items: center;
-  justify-self: start;
+  justify-self: end;
   padding: 10px 12px;
   border-radius: 18px;
   background: rgba(16, 19, 22, 0.05);
@@ -4196,12 +4210,18 @@ h1 {
   }
 
   .menu-topbar-logo {
-    width: min(84px, 26vw);
+    width: min(112px, 34vw);
   }
 
   .menu-topbar-table {
     padding: 8px 10px;
     gap: 8px;
+  }
+
+  .menu-filters-sticky {
+    top: 156px;
+    padding: 8px 0 10px;
+    gap: 10px;
   }
 
   .menu-topbar-table-icon {

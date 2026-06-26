@@ -1001,30 +1001,32 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
         </>
       ) : null}
 
-      <section className="menu-filter-shell">
-        <label className="menu-filter-field">
-          <span>Filtrar platos</span>
-          <input
-            className="menu-search-input"
-            type="search"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Busca por nombre, ingrediente o descripción"
-          />
-        </label>
-      </section>
+      <div className="menu-filters-sticky">
+        <section className="menu-filter-shell">
+          <label className="menu-filter-field">
+            <span>Filtrar platos</span>
+            <input
+              className="menu-search-input"
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Busca por nombre, ingrediente o descripción"
+            />
+          </label>
+        </section>
 
-      <section className="stories stories-wide">
-        {displayCategories.map((category) => (
-          <button
-            key={category.id}
-            className={getCategoryButtonClassName(category.id)}
-            onClick={() => setActiveCategory(category.id)}
-          >
-            <span>{category.displayName}</span>
-          </button>
-        ))}
-      </section>
+        <section className="stories stories-wide">
+          {displayCategories.map((category) => (
+            <button
+              key={category.id}
+              className={getCategoryButtonClassName(category.id)}
+              onClick={() => setActiveCategory(category.id)}
+            >
+              <span>{category.displayName}</span>
+            </button>
+          ))}
+        </section>
+      </div>
 
       <section className="menu-layout">
         <div className="feed feed-menu">

@@ -996,20 +996,20 @@ h1 {
   display: grid;
   gap: 8px;
   min-width: 0;
-  justify-items: end;
+  justify-items: stretch;
 }
 
 .menu-topbar-table-row {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  justify-self: end;
+  justify-self: start;
 }
 
 .menu-topbar-table {
   display: inline-flex;
   align-items: center;
-  justify-self: end;
+  justify-self: start;
   padding: 10px 12px;
   border-radius: 18px;
   background: rgba(16, 19, 22, 0.05);
@@ -1019,7 +1019,7 @@ h1 {
 .menu-topbar-table-text {
   display: inline-block;
   line-height: 1;
-  text-align: center;
+  text-align: left;
   font-size: 1.02rem;
   font-weight: 500;
   letter-spacing: 0.04em;

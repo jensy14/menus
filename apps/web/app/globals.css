@@ -99,6 +99,10 @@ a {
   font-weight: 700;
 }
 
+.menu-shell .eyebrow {
+  color: var(--restaurant-accent, var(--accent));
+}
+
 h1,
 h2,
 h3,
@@ -1436,6 +1440,21 @@ h1 {
 
 .menu-item-modal-submit {
   flex: 1 1 220px;
+  min-height: 52px;
+  padding: 14px 18px;
+  color: white;
+  background:
+    linear-gradient(
+      135deg,
+      var(--restaurant-accent, var(--accent)),
+      color-mix(in srgb, var(--restaurant-accent, var(--accent)) 78%, white)
+    );
+  box-shadow: 0 14px 28px color-mix(in srgb, var(--restaurant-accent, var(--accent)) 24%, transparent);
+}
+
+.menu-item-modal-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 .menu-item-modal-close {

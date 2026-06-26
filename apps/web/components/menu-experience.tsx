@@ -1356,7 +1356,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
               </label>
 
               <button
-                className="primary menu-item-modal-submit"
+                className="menu-item-modal-submit"
                 onClick={() => void handleAddItem(selectedItem.id, selectedItemQuantity, selectedItemNote)}
                 disabled={pendingItemId === selectedItem.id}
               >

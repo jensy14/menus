@@ -926,29 +926,27 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       <header className="menu-topbar">
         <div className="menu-topbar-brand">
           <img className="menu-topbar-logo" src={venueBrand.mark} alt={venueBrand.name} />
-          <Link className="menu-back-button" href={backHref} aria-label={backLabel}>
-            <span className="menu-back-button-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" role="presentation" focusable="false">
-                <path d="M14.5 5 8.5 11h11v2h-11l6 6-1.4 1.4L4.7 12l8.4-8.4L14.5 5Z" />
-              </svg>
-            </span>
-            <span className="menu-back-button-text">
-              <strong>{backLabel}</strong>
-              <small>{backHint}</small>
-            </span>
-          </Link>
         </div>
         <div className="menu-topbar-panel">
-          <div className="menu-topbar-table" aria-label={`Mesa ${table.label} en ${table.area ?? "área general"}`}>
-            <span className="menu-topbar-table-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" role="presentation" focusable="false">
-                <path d="M7 4h10a2 2 0 0 1 2 2v2H5V6a2 2 0 0 1 2-2Zm-2 6h14v2h-2v7h-2v-5H9v5H7v-7H5v-2Zm3-1V8h6v1H8Z" />
-              </svg>
-            </span>
-            <span className="menu-topbar-table-text">
-              <strong>{table.area ?? "Área general"}</strong>
-              <small>Mesa {table.label}</small>
-            </span>
+          <div className="menu-topbar-table-row">
+            <div className="menu-topbar-table" aria-label={`Mesa ${table.label} en ${table.area ?? "área general"}`}>
+              <span className="menu-topbar-table-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                  <path d="M7 4h10a2 2 0 0 1 2 2v2H5V6a2 2 0 0 1 2-2Zm-2 6h14v2h-2v7h-2v-5H9v5H7v-7H5v-2Zm3-1V8h6v1H8Z" />
+                </svg>
+              </span>
+              <span className="menu-topbar-table-text">
+                <strong>{table.area ?? "Área general"}</strong>
+                <small>Mesa {table.label}</small>
+              </span>
+            </div>
+            <Link className="menu-back-button" href={backHref} aria-label={backLabel} title={backHint}>
+              <span className="menu-back-button-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                  <path d="M10 5 4 12l6 7 1.5-1.3L8.7 13H20v-2H8.7l2.8-2.7L10 5Z" />
+                </svg>
+              </span>
+            </Link>
           </div>
           <div className="menu-topbar-actions">
             <button

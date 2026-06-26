@@ -934,15 +934,14 @@ h1 {
 }
 
 .menu-back-button {
-  min-height: 52px;
-  padding: 10px 12px;
-  display: inline-grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
   align-items: center;
-  width: fit-content;
-  max-width: 100%;
-  border-radius: 18px;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 14px;
   border: 1px solid rgba(16, 19, 22, 0.08);
   background: rgba(16, 19, 22, 0.04);
   color: var(--ink);
@@ -950,8 +949,8 @@ h1 {
 }
 
 .menu-back-button-icon {
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -966,23 +965,6 @@ h1 {
   fill: currentColor;
 }
 
-.menu-back-button-text {
-  display: grid;
-  gap: 2px;
-  line-height: 1;
-  text-align: left;
-}
-
-.menu-back-button-text strong {
-  font-size: 0.84rem;
-  font-weight: 700;
-}
-
-.menu-back-button-text small {
-  color: var(--muted);
-  font-size: 0.7rem;
-}
-
 .menu-topbar-logo {
   width: min(128px, 36vw);
   height: auto;
@@ -994,6 +976,13 @@ h1 {
   gap: 8px;
   min-width: 0;
   justify-items: end;
+}
+
+.menu-topbar-table-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: end;
 }
 
 .menu-topbar-table {
@@ -4446,8 +4435,8 @@ h1 {
   }
 
   .menu-back-button {
-    min-height: 48px;
-    width: 100%;
+    width: 42px;
+    height: 42px;
   }
 
   .menu-topbar-logo {

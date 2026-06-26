@@ -89,7 +89,8 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
 
   const displayItems = initialMenu.items.map((item) => {
     const visual = isBotanaDemo ? getBotanaItemVisual(item.name) : null;
-    const visualPresentation = visual && visual.media.length > 0 ? visual : null;
+    const visualMedia = Array.isArray(visual?.media) ? visual.media : [];
+    const visualPresentation = visual && visualMedia.length > 0 ? visual : null;
     const displayPrice = visualPresentation
       ? visualPresentation.offerPrice ?? item.offerPrice ?? visualPresentation.price ?? item.price
       : item.offerPrice ?? item.price;
@@ -115,7 +116,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       displayBadge:
         (visualPresentation ? visualPresentation.badge : null) ??
         item.offerLabel ??
-        ((item.media?.length ?? 0) > 1 ? "Carrusel" : item.media?.[0]?.type ?? "image")
+        ((Array.isArray(item.media) && item.media.length > 1) ? "Carrusel" : item.media?.[0]?.type ?? "image")
     };
   });
 
@@ -1306,7 +1307,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
               <div className="menu-item-modal-section">
                 <strong>Alérgenos</strong>
                 <p>
-                  {selectedItem.displayAllergens?.length
+                  {Array.isArray(selectedItem.displayAllergens) && selectedItem.displayAllergens.length
                     ? selectedItem.displayAllergens.join(" · ")
                     : "No especificados"}
                 </p>

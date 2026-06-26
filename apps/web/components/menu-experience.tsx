@@ -929,15 +929,18 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
         </div>
         <div className="menu-topbar-panel">
           <div className="menu-topbar-table-row">
-            <div className="menu-topbar-table" aria-label={`Mesa ${table.label} en ${table.area ?? "área general"}`}>
+            <div
+              className="menu-topbar-table"
+              aria-label={`${venue.name} - #${table.label}`}
+            >
               <span className="menu-topbar-table-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" role="presentation" focusable="false">
                   <path d="M7 4h10a2 2 0 0 1 2 2v2H5V6a2 2 0 0 1 2-2Zm-2 6h14v2h-2v7h-2v-5H9v5H7v-7H5v-2Zm3-1V8h6v1H8Z" />
                 </svg>
               </span>
               <span className="menu-topbar-table-text">
-                <strong>{table.area ?? "Área general"}</strong>
-                <small>Mesa {table.label}</small>
+                <strong>{venue.name}</strong>
+                <small>- #{table.label}</small>
               </span>
             </div>
             <Link className="menu-back-button" href={backHref} aria-label={backLabel} title={backHint}>

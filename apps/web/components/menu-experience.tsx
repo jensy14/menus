@@ -70,6 +70,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const accentStyle = { ["--restaurant-accent" as string]: restaurantAccent } as CSSProperties;
   const sessionStorageKey = `menus-session:${code}`;
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+  const showHighlightSections = activeCategory === "all" && normalizedSearchQuery.length === 0;
 
   const displayCategories = [
     {
@@ -993,21 +994,25 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
         </label>
       </section>
 
-      {renderHighlightCarousel(
-        "Más pedidos",
-        "Los platos que más salen primero.",
-        mostOrderedItems,
-        (item) => `${item.ordersCount} pedidos`,
-        "orders"
-      )}
+      {showHighlightSections ? (
+        <>
+          {renderHighlightCarousel(
+            "Más pedidos",
+            "Los platos que más salen primero.",
+            mostOrderedItems,
+            (item) => `${item.ordersCount} pedidos`,
+            "orders"
+          )}
 
-      {renderHighlightCarousel(
-        "Más likes",
-        "Lo más guardado y recomendado por tus clientes.",
-        mostLikedItems,
-        (item) => `${item.displayLikes} likes`,
-        "likes"
-      )}
+          {renderHighlightCarousel(
+            "Más likes",
+            "Lo más guardado y recomendado por tus clientes.",
+            mostLikedItems,
+            (item) => `${item.displayLikes} likes`,
+            "likes"
+          )}
+        </>
+      ) : null}
 
       <section className="stories stories-wide">
         {displayCategories.map((category) => (

@@ -284,7 +284,12 @@ h1 {
   gap: 12px;
   padding: 10px 0 12px;
   background:
-    linear-gradient(180deg, rgba(247, 239, 228, 0.92), rgba(247, 239, 228, 0.86)),
+    radial-gradient(circle at top left, color-mix(in srgb, var(--restaurant-accent, var(--accent)) 6%, transparent), transparent 42%),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--restaurant-accent, var(--accent)) 4%, var(--bg)) 0%,
+      color-mix(in srgb, var(--restaurant-accent, var(--accent)) 2%, var(--bg)) 100%
+    ),
     var(--bg);
   backdrop-filter: blur(14px);
 }
@@ -296,9 +301,13 @@ h1 {
   border-radius: 22px;
   border: 1px solid rgba(16, 19, 22, 0.08);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(255, 248, 241, 0.96)),
-    var(--surface-strong);
-  box-shadow: 0 14px 34px rgba(20, 15, 18, 0.08);
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.72),
+      color-mix(in srgb, var(--restaurant-accent, var(--accent)) 4%, rgba(255, 255, 255, 0.6))
+    ),
+    color-mix(in srgb, var(--restaurant-accent, var(--accent)) 3%, var(--bg));
+  box-shadow: 0 14px 34px rgba(20, 15, 18, 0.05);
 }
 
 .menu-filter-field span {
@@ -348,10 +357,11 @@ h1 {
   grid-auto-columns: minmax(188px, 68vw);
   gap: 12px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding: 2px 0 6px;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   -ms-overflow-style: none;
+  background: transparent;
 }
 
 .menu-highlight-track::-webkit-scrollbar {
@@ -366,9 +376,13 @@ h1 {
   border-radius: 22px;
   border: 1px solid rgba(16, 19, 22, 0.08);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(255, 249, 242, 0.98)),
-    var(--surface-strong);
-  box-shadow: 0 14px 34px rgba(20, 15, 18, 0.1);
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.82),
+      color-mix(in srgb, var(--restaurant-accent, var(--accent)) 4%, rgba(255, 255, 255, 0.72))
+    ),
+    color-mix(in srgb, var(--restaurant-accent, var(--accent)) 2%, var(--bg));
+  box-shadow: 0 14px 34px rgba(20, 15, 18, 0.07);
   scroll-snap-align: start;
 }
 
@@ -438,8 +452,12 @@ h1 {
   text-align: center;
   white-space: nowrap;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 244, 232, 0.96)),
-    var(--surface-strong);
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.74),
+      color-mix(in srgb, var(--restaurant-accent, var(--accent)) 4%, rgba(255, 255, 255, 0.68))
+    ),
+    color-mix(in srgb, var(--restaurant-accent, var(--accent)) 2%, var(--bg));
   border: 1px solid rgba(16, 19, 22, 0.08);
 }
 

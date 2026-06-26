@@ -282,16 +282,10 @@ h1 {
   z-index: 34;
   display: grid;
   gap: 12px;
-  padding: 10px 0 12px;
-  background:
-    radial-gradient(circle at top left, color-mix(in srgb, var(--restaurant-accent, var(--accent)) 6%, transparent), transparent 42%),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--restaurant-accent, var(--accent)) 4%, var(--bg)) 0%,
-      color-mix(in srgb, var(--restaurant-accent, var(--accent)) 2%, var(--bg)) 100%
-    ),
-    var(--bg);
-  backdrop-filter: blur(14px);
+  margin-top: 10px;
+  padding: 0 0 12px;
+  background: transparent;
+  backdrop-filter: none;
 }
 
 .menu-filter-field {
@@ -4471,7 +4465,8 @@ h1 {
 
   .menu-filters-sticky {
     top: 156px;
-    padding: 8px 0 10px;
+    margin-top: 8px;
+    padding: 0 0 10px;
     gap: 10px;
   }
 

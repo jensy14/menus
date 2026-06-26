@@ -76,14 +76,16 @@ export function AdminLoginForm({ demos }: AdminLoginFormProps) {
         />
       </label>
       {error ? <p className="notice notice-error">{error}</p> : null}
-      <div className="hero-actions">
+      <div className="login-form-actions">
         <button className="primary" type="submit" disabled={loading}>
           {loading ? "Entrando..." : "Entrar"}
         </button>
+      </div>
+      <div className="login-demo-actions">
         {demos.map((demo) => (
           <button
-            key={demo.role}
-            className="secondary"
+            key={demo.email}
+            className="login-demo-button"
             type="button"
             onClick={() => {
               setEmail(demo.email);

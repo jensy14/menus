@@ -1058,9 +1058,14 @@ h1 {
   justify-content: center;
   gap: 10px;
   border-radius: 18px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-bright));
+  background:
+    linear-gradient(
+      135deg,
+      var(--restaurant-accent, var(--accent)),
+      color-mix(in srgb, var(--restaurant-accent, var(--accent)) 78%, white)
+    );
   color: white;
-  box-shadow: 0 10px 24px rgba(192, 3, 16, 0.22);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--restaurant-accent, var(--accent)) 28%, transparent);
 }
 
 .menu-service-button-icon {

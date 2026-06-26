@@ -124,8 +124,8 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       item.displayName,
       item.displayDescription,
       item.displayLongDescription,
-      item.displayIngredients.join(" "),
-      item.displayAllergens.join(" "),
+      Array.isArray(item.displayIngredients) ? item.displayIngredients.join(" ") : "",
+      Array.isArray(item.displayAllergens) ? item.displayAllergens.join(" ") : "",
       item.displayBadge
     ]
       .join(" ")
@@ -329,29 +329,32 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   function renderMediaCarousel(args: {
     itemId: string;
     itemName: string;
-    media: Array<{ type: string; src: string; alt: string }>;
+    media?: Array<{ type: string; src: string; alt: string }>;
     loading: "eager" | "lazy";
     stopPropagation?: boolean;
     overlay?: ReactNode;
     onMediaClick?: (media: { type: string; src: string; alt: string } | undefined) => void;
   }) {
     const { itemId, itemName, media, loading, stopPropagation = false, overlay, onMediaClick } = args;
-    const activeIndex = getActiveMediaIndex(itemId, media.length);
-    const activeMedia = media[activeIndex];
+    const safeMedia = Array.isArray(media) ? media : [];
+    const activeIndex = getActiveMediaIndex(itemId, safeMedia.length);
+    const activeMedia = safeMedia[activeIndex];
 
     return (
       <div className="media-carousel" aria-label={`${itemName} media`}>
         <div
           className="media-frame media-frame-main"
           onTouchStart={(event) => handleMediaTouchStart(itemId, event.changedTouches[0]?.clientX ?? 0)}
-          onTouchEnd={(event) => handleMediaTouchEnd(itemId, event.changedTouches[0]?.clientX ?? 0, media.length)}
+          onTouchEnd={(event) =>
+            handleMediaTouchEnd(itemId, event.changedTouches[0]?.clientX ?? 0, safeMedia.length)
+          }
         >
           <div
             className="media-carousel-track"
             style={{ transform: `translateX(-${activeIndex * 100}%)` }}
           >
-            {media.length > 0
-              ? media.map((entry, index) => (
+            {safeMedia.length > 0
+              ? safeMedia.map((entry, index) => (
                   <div key={`${itemId}-${index}`} className="media-carousel-slide">
                     {renderMediaAsset(entry, itemName, loading)}
                   </div>
@@ -376,7 +379,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
             />
           ) : null}
           {overlay ? <div className="media-carousel-overlay">{overlay}</div> : null}
-          {media.length > 1 ? (
+          {safeMedia.length > 1 ? (
             <>
               <button
                 className="media-carousel-control media-carousel-control-prev"
@@ -386,7 +389,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                   if (stopPropagation) {
                     event.stopPropagation();
                   }
-                  setActiveMedia(itemId, activeIndex - 1, media.length);
+                  setActiveMedia(itemId, activeIndex - 1, safeMedia.length);
                 }}
               >
                 ‹
@@ -399,12 +402,12 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
                   if (stopPropagation) {
                     event.stopPropagation();
                   }
-                  setActiveMedia(itemId, activeIndex + 1, media.length);
+                  setActiveMedia(itemId, activeIndex + 1, safeMedia.length);
                 }}
               >
                 ›
               </button>
-              {renderMediaDots(media.length, activeIndex)}
+              {renderMediaDots(safeMedia.length, activeIndex)}
             </>
           ) : null}
         </div>
@@ -430,7 +433,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
         <div className={tone === "orders" ? "menu-highlight-track menu-highlight-track-orders" : "menu-highlight-track menu-highlight-track-likes"}>
           {items.length > 0 ? (
             items.map((item, index) => {
-              const previewMedia = item.displayMedia[0];
+              const previewMedia = Array.isArray(item.displayMedia) ? item.displayMedia[0] : undefined;
 
               return (
                 <button
@@ -1265,7 +1268,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
               {renderMediaCarousel({
                 itemId: selectedItem.id,
                 itemName: selectedItem.displayName,
-                media: selectedItem.displayMedia,
+                media: Array.isArray(selectedItem.displayMedia) ? selectedItem.displayMedia : [],
                 loading: "eager",
                 onMediaClick: openMediaLightbox,
                 overlay: (

@@ -1309,7 +1309,7 @@ h1 {
 
 .menu-item-modal-body {
   display: grid;
-  gap: 14px;
+  gap: 10px;
   padding: 0 18px 0;
   margin-top: -1px;
 }
@@ -1317,7 +1317,7 @@ h1 {
 .menu-item-modal-copy {
   display: grid;
   gap: 6px;
-  padding-top: 16px;
+  padding-top: 0;
 }
 
 .menu-item-modal-copy h2 {
@@ -2579,7 +2579,7 @@ h1 {
   }
 
   .menu-item-modal-copy {
-    padding-top: 14px;
+    padding-top: 0;
   }
 
   .menu-item-modal-media-summary {

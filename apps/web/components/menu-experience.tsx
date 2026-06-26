@@ -43,6 +43,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [activeCategory, setActiveCategory] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -68,15 +69,12 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const restaurantAccent = initialMenu.venue?.baseColor ?? venue.baseColor ?? botanaBrand.colors.red;
   const accentStyle = { ["--restaurant-accent" as string]: restaurantAccent } as CSSProperties;
   const sessionStorageKey = `menus-session:${code}`;
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
 
   const displayCategories = [
     {
       id: "all",
       displayName: "TODAS"
-    },
-    {
-      id: "top-liked",
-      displayName: "TOP LIKES"
     },
     ...initialMenu.categories.map((category, index) => {
       const visual = isBotanaDemo ? getBotanaCategoryVisual(category.name, index) : null;
@@ -120,25 +118,61 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     };
   });
 
-  const visibleItems = displayItems
-    .filter((item) => (activeCategory === "all" || activeCategory === "top-liked" ? true : item.categoryId === activeCategory))
-    .sort((left, right) => {
-      if (activeCategory === "top-liked") {
-        if (right.displayLikes !== left.displayLikes) {
-          return right.displayLikes - left.displayLikes;
-        }
+  function getSearchableText(item: (typeof displayItems)[number]) {
+    return [
+      item.displayName,
+      item.displayDescription,
+      item.displayLongDescription,
+      item.displayIngredients.join(" "),
+      item.displayAllergens.join(" "),
+      item.displayBadge
+    ]
+      .join(" ")
+      .toLowerCase();
+  }
 
+  const visibleItems = displayItems.filter((item) => {
+    const categoryMatch = activeCategory === "all" ? true : item.categoryId === activeCategory;
+    const searchMatch = normalizedSearchQuery ? getSearchableText(item).includes(normalizedSearchQuery) : true;
+
+    return categoryMatch && searchMatch;
+  });
+
+  const mostOrderedItems = [...displayItems]
+    .filter((item) => (normalizedSearchQuery ? getSearchableText(item).includes(normalizedSearchQuery) : true))
+    .sort((left, right) => {
+      if (right.ordersCount !== left.ordersCount) {
         return right.ordersCount - left.ordersCount;
       }
 
-      return 0;
-    });
+      if (right.displayLikes !== left.displayLikes) {
+        return right.displayLikes - left.displayLikes;
+      }
+
+      return left.displayName.localeCompare(right.displayName);
+    })
+    .slice(0, 8);
+
+  const mostLikedItems = [...displayItems]
+    .filter((item) => (normalizedSearchQuery ? getSearchableText(item).includes(normalizedSearchQuery) : true))
+    .sort((left, right) => {
+      if (right.displayLikes !== left.displayLikes) {
+        return right.displayLikes - left.displayLikes;
+      }
+
+      if (right.ordersCount !== left.ordersCount) {
+        return right.ordersCount - left.ordersCount;
+      }
+
+      return left.displayName.localeCompare(right.displayName);
+    })
+    .slice(0, 8);
 
   const displayItemById = new Map(displayItems.map((item) => [item.id, item] as const));
   const selectedItem = selectedItemId ? displayItemById.get(selectedItemId) ?? null : null;
 
   function getCategoryButtonClassName(categoryId: string) {
-    const compact = categoryId === "all" || categoryId === "top-liked";
+    const compact = categoryId === "all";
     const active = activeCategory === categoryId;
 
     return ["story", compact ? "story-compact" : "", active ? "story-active" : ""].filter(Boolean).join(" ");
@@ -374,6 +408,53 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
           ) : null}
         </div>
       </div>
+    );
+  }
+
+  function renderHighlightCarousel(
+    title: string,
+    subtitle: string,
+    items: typeof displayItems,
+    metricLabel: (item: (typeof displayItems)[number]) => string,
+    tone: "orders" | "likes"
+  ) {
+    return (
+      <section className="menu-highlight-section">
+        <div className="menu-highlight-head">
+          <div>
+            <p className="eyebrow">{title}</p>
+            <p className="menu-highlight-subtitle">{subtitle}</p>
+          </div>
+        </div>
+        <div className={tone === "orders" ? "menu-highlight-track menu-highlight-track-orders" : "menu-highlight-track menu-highlight-track-likes"}>
+          {items.length > 0 ? (
+            items.map((item, index) => {
+              const previewMedia = item.displayMedia[0];
+
+              return (
+                <button
+                  key={`${tone}-${item.id}`}
+                  type="button"
+                  className="menu-highlight-card"
+                  onClick={() => setSelectedItemId(item.id)}
+                  aria-label={`Abrir detalle de ${item.displayName}`}
+                >
+                  <div className="menu-highlight-media">
+                    {previewMedia ? renderMediaAsset(previewMedia, item.displayName, "lazy") : renderMediaAsset(undefined, item.displayName, "lazy")}
+                    <span className="menu-highlight-rank">#{index + 1}</span>
+                  </div>
+                  <div className="menu-highlight-copy">
+                    <strong>{item.displayName}</strong>
+                    <span>{metricLabel(item)}</span>
+                  </div>
+                </button>
+              );
+            })
+          ) : (
+            <div className="menu-highlight-empty">No hay platos para mostrar.</div>
+          )}
+        </div>
+      </section>
     );
   }
 
@@ -899,6 +980,35 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
         </div>
       ) : null}
 
+      <section className="menu-filter-shell">
+        <label className="menu-filter-field">
+          <span>Filtrar platos</span>
+          <input
+            className="menu-search-input"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Busca por nombre, ingrediente o descripción"
+          />
+        </label>
+      </section>
+
+      {renderHighlightCarousel(
+        "Más pedidos",
+        "Los platos que más salen primero.",
+        mostOrderedItems,
+        (item) => `${item.ordersCount} pedidos`,
+        "orders"
+      )}
+
+      {renderHighlightCarousel(
+        "Más likes",
+        "Lo más guardado y recomendado por tus clientes.",
+        mostLikedItems,
+        (item) => `${item.displayLikes} likes`,
+        "likes"
+      )}
+
       <section className="stories stories-wide">
         {displayCategories.map((category) => (
           <button
@@ -993,6 +1103,14 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
             })}
         </div>
       </section>
+
+      {visibleItems.length === 0 ? (
+        <section className="menu-empty-state">
+          <p className="eyebrow">Sin resultados</p>
+          <h2>No encontramos platos con ese filtro.</h2>
+          <p>Prueba otro término o cambia de categoría para ver más opciones.</p>
+        </section>
+      ) : null}
 
       {isCartOpen ? (
         <div className="menu-modal-backdrop" role="presentation" onClick={() => setIsCartOpen(false)}>

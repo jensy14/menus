@@ -981,19 +981,6 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
         </div>
       ) : null}
 
-      <section className="menu-filter-shell">
-        <label className="menu-filter-field">
-          <span>Filtrar platos</span>
-          <input
-            className="menu-search-input"
-            type="search"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Busca por nombre, ingrediente o descripción"
-          />
-        </label>
-      </section>
-
       {showHighlightSections ? (
         <>
           {renderHighlightCarousel(
@@ -1013,6 +1000,19 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
           )}
         </>
       ) : null}
+
+      <section className="menu-filter-shell">
+        <label className="menu-filter-field">
+          <span>Filtrar platos</span>
+          <input
+            className="menu-search-input"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Busca por nombre, ingrediente o descripción"
+          />
+        </label>
+      </section>
 
       <section className="stories stories-wide">
         {displayCategories.map((category) => (

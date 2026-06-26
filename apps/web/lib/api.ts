@@ -51,6 +51,7 @@ type Venue = {
   kind: "restaurant" | "foodpark";
   city: string | null;
   baseColor?: string | null;
+  parentId?: string | null;
 };
 
 type Table = {
@@ -64,6 +65,25 @@ export type QrLookupResponse = {
   code: string;
   venue: Venue;
   table: Table;
+};
+
+export type PublicVenueDirectoryResponse = {
+  scope: {
+    parentId: string | null;
+    parentName: string | null;
+    title: string;
+    subtitle: string;
+  };
+  venues: Array<{
+    id: string;
+    name: string;
+    kind: "restaurant" | "foodpark";
+    city: string | null;
+    baseColor: string | null;
+    parentId: string | null;
+    parentName: string | null;
+    menuCode: string | null;
+  }>;
 };
 
 export type VenueMenuResponse = {
@@ -139,6 +159,11 @@ async function request<T>(path: string, init?: RequestInit, headers?: HeadersIni
 
 export async function getQrLookup(code: string) {
   return request<QrLookupResponse>(`/v1/public/qr/${encodeURIComponent(code)}`);
+}
+
+export async function getPublicVenueDirectory(parentId?: string | null) {
+  const suffix = parentId ? `?parentId=${encodeURIComponent(parentId)}` : "";
+  return request<PublicVenueDirectoryResponse>(`/v1/public/venues${suffix}`);
 }
 
 export async function getVenueMenu(venueId: string, sort: "latest" | "popular" = "latest") {

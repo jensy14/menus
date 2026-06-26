@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
 import { botanaBrand, getBotanaCategoryVisual, getBotanaItemVisual, getVenueBrand } from "@menus/shared";
 import {
@@ -68,6 +69,9 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const venueBrand = getVenueBrand(venue.id);
   const isBotanaDemo = venue.id === botanaBrand.venueId;
   const restaurantAccent = initialMenu.venue?.baseColor ?? venue.baseColor ?? venueBrand.accent;
+  const backHref = venue.parentId ? `/restaurantes?parentId=${encodeURIComponent(venue.parentId)}` : "/restaurantes";
+  const backLabel = venue.parentId ? "Volver al food park" : "Volver a restaurantes";
+  const backHint = venue.parentId ? "Ver los restaurantes de este food park" : "Ver todos los restaurantes";
   const accentStyle = { ["--restaurant-accent" as string]: restaurantAccent } as CSSProperties;
   const sessionStorageKey = `menus-session:${code}`;
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
@@ -922,6 +926,17 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       <header className="menu-topbar">
         <div className="menu-topbar-brand">
           <img className="menu-topbar-logo" src={venueBrand.mark} alt={venueBrand.name} />
+          <Link className="menu-back-button" href={backHref} aria-label={backLabel}>
+            <span className="menu-back-button-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                <path d="M14.5 5 8.5 11h11v2h-11l6 6-1.4 1.4L4.7 12l8.4-8.4L14.5 5Z" />
+              </svg>
+            </span>
+            <span className="menu-back-button-text">
+              <strong>{backLabel}</strong>
+              <small>{backHint}</small>
+            </span>
+          </Link>
         </div>
         <div className="menu-topbar-panel">
           <div className="menu-topbar-table" aria-label={`Mesa ${table.label} en ${table.area ?? "área general"}`}>

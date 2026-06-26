@@ -108,7 +108,8 @@ export async function registerPublicRoutes(app: FastifyInstance) {
           name: table.venue.name,
           kind: table.venue.kind,
           city: table.venue.city,
-          baseColor: table.venue.baseColor
+          baseColor: table.venue.baseColor,
+          parentId: table.venue.parentId
         },
         table: {
           id: table.id,
@@ -116,6 +117,76 @@ export async function registerPublicRoutes(app: FastifyInstance) {
           code: table.code,
           area: table.area?.name ?? null
         }
+      }
+    };
+  });
+
+  app.get("/v1/public/venues", async (request, reply) => {
+    const parentId = typeof (request.query as { parentId?: string }).parentId === "string"
+      ? (request.query as { parentId?: string }).parentId?.trim() || null
+      : null;
+
+    const parentVenue = parentId
+      ? await prisma.venue.findUnique({
+          where: { id: parentId },
+          select: {
+            id: true,
+            name: true
+          }
+        })
+      : null;
+
+    if (parentId && !parentVenue) {
+      return reply.code(404).send({
+        success: false,
+        error: "Parent venue not found"
+      });
+    }
+
+    const venues = await prisma.venue.findMany({
+      where: parentId ? { kind: "restaurant", parentId } : { kind: "restaurant" },
+      orderBy: [{ name: "asc" }],
+      include: {
+        parent: {
+          select: {
+            id: true,
+            name: true
+          }
+        },
+        tables: {
+          where: {
+            active: true
+          },
+          orderBy: [{ createdAt: "asc" }],
+          take: 1,
+          select: {
+            code: true
+          }
+        }
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        scope: {
+          parentId,
+          parentName: parentVenue?.name ?? null,
+          title: parentVenue ? `Restaurantes de ${parentVenue.name}` : "Restaurantes de la plataforma",
+          subtitle: parentVenue
+            ? "Estos son los restaurantes disponibles dentro de este food park."
+            : "Explora los restaurantes activos de la plataforma."
+        },
+        venues: venues.map((venue) => ({
+          id: venue.id,
+          name: venue.name,
+          kind: venue.kind,
+          city: venue.city,
+          baseColor: venue.baseColor,
+          parentId: venue.parentId,
+          parentName: venue.parent?.name ?? null,
+          menuCode: venue.tables[0]?.code ?? null
+        }))
       }
     };
   });

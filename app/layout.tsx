@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import "../apps/web/app/globals.css";
 
 export const metadata = {
-  title: "Botana Social Menu",
-  description: "Empanadas artesanales y pedidos sociales para restaurantes y food parks"
+  title: "Menus SaaS",
+  description: "Menús interactivos, pedidos y panel administrativo para restaurantes"
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -74,6 +74,10 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const backHint = venue.parentId ? "Ver los restaurantes de este food park" : "Ver todos los restaurantes";
   const accentStyle = { ["--restaurant-accent" as string]: restaurantAccent } as CSSProperties;
   const sessionStorageKey = `menus-session:${code}`;
+  const rawTableLabel = table.label?.trim() || "";
+  const normalizedTableLabel = rawTableLabel.replace(/^mesa\s*/i, "").trim() || rawTableLabel;
+  const tableBadgeText = normalizedTableLabel ? `#${normalizedTableLabel}` : "";
+  const tableSessionText = normalizedTableLabel ? `Mesa ${normalizedTableLabel}` : rawTableLabel || "Mesa";
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
   const showHighlightSections = activeCategory === "all" && normalizedSearchQuery.length === 0;
 
@@ -193,7 +197,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     if (showReadyNotice) {
       setNotice({
         tone: "success",
-        text: `Mesa ${table.label} lista para pedir.`
+        text: `${tableSessionText} lista para pedir.`
       });
     }
     return response.sessionId;
@@ -929,10 +933,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
         </div>
         <div className="menu-topbar-panel">
           <div className="menu-topbar-table-row">
-            <div
-              className="menu-topbar-table"
-              aria-label={`${venue.name} - #${table.label}`}
-            >
+            <div className="menu-topbar-table" aria-label={tableBadgeText ? `${venue.name} - ${tableBadgeText}` : venue.name}>
               <span className="menu-topbar-table-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" role="presentation" focusable="false">
                   <path d="M7 4h10a2 2 0 0 1 2 2v2H5V6a2 2 0 0 1 2-2Zm-2 6h14v2h-2v7h-2v-5H9v5H7v-7H5v-2Zm3-1V8h6v1H8Z" />
@@ -940,7 +941,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
               </span>
               <span className="menu-topbar-table-text">
                 <strong>{venue.name}</strong>
-                <small>- #{table.label}</small>
+                {tableBadgeText ? <small>- {tableBadgeText}</small> : null}
               </span>
             </div>
             <Link className="menu-back-button" href={backHref} aria-label={backLabel} title={backHint}>
@@ -985,7 +986,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       </header>
 
       <div className="menu-screenreader-notice" aria-live="polite">
-        {notice.text || (sessionReady ? `Mesa ${table.label} lista para pedir` : "Preparando sesión...")}
+        {notice.text || (sessionReady ? `${tableSessionText} lista para pedir` : "Preparando sesión...")}
       </div>
 
       {notice.text ? (

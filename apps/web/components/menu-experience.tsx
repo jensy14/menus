@@ -102,8 +102,8 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       displayLongDescription: visualPresentation
         ? visualPresentation.descriptionLong ?? item.descriptionLong
         : item.descriptionLong,
-      displayIngredients: visualPresentation ? visualPresentation.ingredients ?? item.ingredients : item.ingredients,
-      displayAllergens: visualPresentation ? visualPresentation.allergens ?? item.allergens : item.allergens,
+      displayIngredients: visualPresentation ? visualPresentation.ingredients ?? item.ingredients ?? [] : item.ingredients ?? [],
+      displayAllergens: visualPresentation ? visualPresentation.allergens ?? item.allergens ?? [] : item.allergens ?? [],
       displayCalories: visualPresentation ? visualPresentation.calories ?? item.calories : item.calories,
       displayOfferLabel: visualPresentation ? visualPresentation.offerLabel ?? item.offerLabel : item.offerLabel,
       displayFeatured: visualPresentation ? visualPresentation.featured ?? item.featured : item.featured,
@@ -111,11 +111,11 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
       displayListPrice,
       displayLikes: likesByItem[item.id] ?? item.likes,
       displayEtaMinutes: visualPresentation ? visualPresentation.etaMinutes ?? item.etaMinutes : item.etaMinutes,
-      displayMedia: visualPresentation ? visualPresentation.media ?? item.media : item.media,
+      displayMedia: visualPresentation ? visualPresentation.media ?? item.media ?? [] : item.media ?? [],
       displayBadge:
         (visualPresentation ? visualPresentation.badge : null) ??
         item.offerLabel ??
-        (item.media.length > 1 ? "Carrusel" : item.media[0]?.type ?? "image")
+        ((item.media?.length ?? 0) > 1 ? "Carrusel" : item.media?.[0]?.type ?? "image")
     };
   });
 
@@ -1303,7 +1303,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
               <div className="menu-item-modal-section">
                 <strong>Alérgenos</strong>
                 <p>
-                  {selectedItem.displayAllergens.length
+                  {selectedItem.displayAllergens?.length
                     ? selectedItem.displayAllergens.join(" · ")
                     : "No especificados"}
                 </p>

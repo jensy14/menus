@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getVenueBrand } from "@menus/shared";
 import { AdminOperationsPanel } from "../../../components/admin-operations-panel";
 import { AdminShell } from "../../../components/admin-shell";
 import { getKitchenBoard } from "../../../lib/api";
@@ -16,7 +17,8 @@ export default async function AdminOperationsPage() {
   return (
     <AdminShell
       session={session}
-      restaurantName="Menus · Botana"
+      restaurantName={getVenueBrand(venueId).name}
+      brandVenueId={venueId}
       activeSection="operations"
       eyebrow="Operación / Cocina"
       title="Pedidos y solicitudes"

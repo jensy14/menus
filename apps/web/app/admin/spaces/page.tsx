@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getVenueBrand } from "@menus/shared";
 import { AdminShell } from "../../../components/admin-shell";
 import { AdminSpacesPanel } from "../../../components/admin-spaces-panel";
 import { getAdminAreas, getAdminTables } from "../../../lib/api";
@@ -19,7 +20,8 @@ export default async function AdminSpacesPage() {
   return (
     <AdminShell
       session={session}
-      restaurantName="Menus · Botana"
+      restaurantName={getVenueBrand(venueId).name}
+      brandVenueId={venueId}
       activeSection="spaces"
       eyebrow="Operación / Espacios"
       title="Áreas y mesas"

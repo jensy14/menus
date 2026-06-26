@@ -45,3 +45,4 @@ export {
   getBotanaItemVisual
 } from "./botana";
 export { marYFuegoCategories, marYFuegoMenuItems, marYFuegoVenue } from "./mar-y-fuego";
+export { getVenueBrand } from "./venue-brand";

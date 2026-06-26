@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
-import { botanaBrand, getBotanaCategoryVisual, getBotanaItemVisual } from "@menus/shared";
+import { botanaBrand, getBotanaCategoryVisual, getBotanaItemVisual, getVenueBrand } from "@menus/shared";
 import {
   addCartItem,
   createGuestSession,
@@ -65,8 +65,9 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
   const pinchStartScale = useRef(1);
   const noteSaveTimers = useRef<Record<string, number>>({});
   const cartRef = useRef<CartLine[]>([]);
+  const venueBrand = getVenueBrand(venue.id);
   const isBotanaDemo = venue.id === botanaBrand.venueId;
-  const restaurantAccent = initialMenu.venue?.baseColor ?? venue.baseColor ?? botanaBrand.colors.red;
+  const restaurantAccent = initialMenu.venue?.baseColor ?? venue.baseColor ?? venueBrand.accent;
   const accentStyle = { ["--restaurant-accent" as string]: restaurantAccent } as CSSProperties;
   const sessionStorageKey = `menus-session:${code}`;
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
@@ -920,7 +921,7 @@ export function MenuExperience({ code, venue, table, initialMenu }: MenuExperien
     <main className="menu-shell" style={accentStyle}>
       <header className="menu-topbar">
         <div className="menu-topbar-brand">
-          <img className="menu-topbar-logo" src={botanaBrand.assets.mark} alt="Botana" />
+          <img className="menu-topbar-logo" src={venueBrand.mark} alt={venueBrand.name} />
         </div>
         <div className="menu-topbar-panel">
           <div className="menu-topbar-table" aria-label={`Mesa ${table.label} en ${table.area ?? "área general"}`}>

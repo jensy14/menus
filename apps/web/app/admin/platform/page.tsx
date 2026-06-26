@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getVenueBrand } from "@menus/shared";
 import { AdminPlatformPanel } from "../../../components/admin-platform-panel";
 import { AdminShell } from "../../../components/admin-shell";
 import { getAdminPlatform } from "../../../lib/api";
@@ -22,7 +23,8 @@ export default async function AdminPlatformPage() {
     return (
       <AdminShell
         session={session}
-        restaurantName="Menus · Botana"
+        restaurantName={getVenueBrand(null).name}
+        brandVenueId={null}
         activeSection="platform"
         eyebrow="Plataforma / SaaS"
         title="Gobierno de la plataforma"
@@ -57,7 +59,8 @@ export default async function AdminPlatformPage() {
   return (
     <AdminShell
       session={session}
-      restaurantName="Menus · Botana"
+      restaurantName={getVenueBrand(null).name}
+      brandVenueId={null}
       activeSection="platform"
       eyebrow="Plataforma / SaaS"
       title="Gobierno de la plataforma"

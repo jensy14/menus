@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getVenueBrand } from "@menus/shared";
 import { AdminShell } from "../../../components/admin-shell";
 import { AdminTeamPanel } from "../../../components/admin-team-panel";
 import { getAdminTeam } from "../../../lib/api";
@@ -16,7 +17,8 @@ export default async function AdminTeamPage() {
   return (
     <AdminShell
       session={session}
-      restaurantName="Menus · Botana"
+      restaurantName={getVenueBrand(venueId).name}
+      brandVenueId={venueId}
       activeSection="team"
       eyebrow="Operación / Equipo"
       title="Usuarios y roles"

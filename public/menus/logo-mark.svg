@@ -1,0 +1,10 @@
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Menus SaaS">
+  <defs>
+    <linearGradient id="menusMark" x1="26" y1="26" x2="230" y2="230" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#111827"/>
+      <stop offset="1" stop-color="#374151"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="224" height="224" rx="56" fill="url(#menusMark)"/>
+  <path d="M64 178V76h28l36 56 36-56h28v102h-26v-61l-38 56h-4l-38-56v61H64Z" fill="#FFF7ED"/>
+</svg>

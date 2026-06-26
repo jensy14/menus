@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { botanaBrand } from "@menus/shared";
-import type { ReactNode } from "react";
+import { getVenueBrand } from "@menus/shared";
+import type { CSSProperties, ReactNode } from "react";
 import { AdminRefreshButton } from "./admin-refresh-button";
 
 const navItems = [
@@ -22,6 +22,7 @@ type AdminSessionView = {
 type AdminShellProps = {
   session: AdminSessionView;
   restaurantName: string;
+  brandVenueId?: string | null;
   activeSection: (typeof navItems)[number]["key"];
   title: string;
   subtitle: string;
@@ -37,6 +38,7 @@ function formatRole(role: AdminSessionView["role"]) {
 export function AdminShell({
   session,
   restaurantName,
+  brandVenueId,
   activeSection,
   title,
   subtitle,
@@ -44,16 +46,19 @@ export function AdminShell({
   children,
   primaryAction
 }: AdminShellProps) {
+  const brand = getVenueBrand(brandVenueId ?? session.venueId);
+  const displayRestaurantName = restaurantName.trim().length > 0 ? restaurantName : brand.name;
+  const shellStyle = { ["--restaurant-accent" as string]: brand.accent } as CSSProperties;
   const visibleNavItems = navItems.filter((item) => item.key !== "platform" || session.role === "super_admin");
 
   return (
-    <main className="admin-layout">
+    <main className="admin-layout" style={shellStyle}>
       <aside className="admin-sidebar">
         <div className="admin-brand">
-          <img className="admin-brand-mark" src={botanaBrand.assets.mark} alt="Botana" />
+          <img className="admin-brand-mark" src={brand.mark} alt={brand.name} />
           <div>
             <p className="admin-brand-kicker">Menus SaaS</p>
-            <strong>{restaurantName}</strong>
+            <strong>{displayRestaurantName}</strong>
           </div>
         </div>
 
@@ -77,7 +82,7 @@ export function AdminShell({
         </div>
 
         <div className="admin-sidebar-actions">
-          <Link className="admin-button admin-button-primary" href={`/menu/${botanaBrand.qrCode}`}>
+          <Link className="admin-button admin-button-primary" href={`/menu/${brand.demoQrCode}`}>
             Ver demo QR
           </Link>
           <Link className="admin-button admin-button-secondary" href="/admin/operations">
@@ -110,7 +115,7 @@ export function AdminShell({
               </summary>
               <div className="admin-profile-menu">
                 <Link href="/api/auth/logout">Cerrar sesión</Link>
-                <Link href={`/menu/${botanaBrand.qrCode}`}>Abrir demo</Link>
+                <Link href={`/menu/${brand.demoQrCode}`}>Abrir demo</Link>
               </div>
             </details>
           </div>

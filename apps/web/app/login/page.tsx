@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { botanaBrand } from "@menus/shared";
+import { getVenueBrand } from "@menus/shared";
 import { demoAdminAccounts } from "@menus/shared/admin-auth";
 import { AdminLoginForm } from "../../components/admin-login-form";
 import { getAdminSession } from "../../lib/admin-session";
@@ -11,12 +11,14 @@ export default async function LoginPage() {
     redirect("/admin");
   }
 
+  const platformBrand = getVenueBrand(null);
+
   return (
     <main className="shell login-shell">
       <section className="hero login-hero">
         <div>
           <p className="eyebrow">Acceso al panel</p>
-          <h1>{botanaBrand.venueName}</h1>
+          <h1>{platformBrand.name}</h1>
           <p className="lede">
             Acceso administrativo para super admin y dueños. La experiencia del comensal sigue separada por QR.
           </p>

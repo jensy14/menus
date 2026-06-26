@@ -3697,7 +3697,7 @@ h1 {
   --admin-shadow-soft: 0 10px 24px rgba(28, 25, 23, 0.05);
   font-family: var(--font-admin);
   background:
-    radial-gradient(circle at top left, rgba(249, 115, 22, 0.08), transparent 24%),
+    radial-gradient(circle at top left, color-mix(in srgb, var(--restaurant-accent, #f97316) 10%, white), transparent 24%),
     radial-gradient(circle at top right, rgba(28, 25, 23, 0.03), transparent 28%),
     linear-gradient(180deg, #fafaf9 0%, #f5f5f4 100%);
   color: var(--admin-text);
@@ -3731,7 +3731,7 @@ h1 {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: rgba(249, 115, 22, 0.08);
+  background: color-mix(in srgb, var(--restaurant-accent, #f97316) 12%, white);
 }
 
 .admin-layout .admin-nav {
@@ -3747,14 +3747,18 @@ h1 {
 }
 
 .admin-layout .admin-nav-link:hover {
-  background: rgba(249, 115, 22, 0.06);
-  border-color: rgba(249, 115, 22, 0.14);
+  background: color-mix(in srgb, var(--restaurant-accent, #f97316) 8%, white);
+  border-color: color-mix(in srgb, var(--restaurant-accent, #f97316) 18%, white);
 }
 
 .admin-layout .admin-nav-link.is-active {
   color: var(--admin-text);
-  background: linear-gradient(135deg, rgba(255, 237, 213, 0.96), rgba(255, 247, 237, 0.98));
-  border-color: rgba(249, 115, 22, 0.18);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--restaurant-accent, #f97316) 16%, white),
+    color-mix(in srgb, var(--restaurant-accent, #f97316) 8%, white)
+  );
+  border-color: color-mix(in srgb, var(--restaurant-accent, #f97316) 22%, white);
 }
 
 .admin-layout .admin-session-card {
@@ -3789,8 +3793,8 @@ h1 {
 }
 
 .admin-layout .admin-role-chip {
-  color: var(--admin-accent-strong);
-  background: var(--admin-accent-soft);
+  color: var(--restaurant-accent, var(--admin-accent-strong));
+  background: color-mix(in srgb, var(--restaurant-accent, #f97316) 14%, white);
 }
 
 .admin-layout .admin-button {
@@ -3800,8 +3804,12 @@ h1 {
 
 .admin-layout .admin-button-primary {
   color: white;
-  background: linear-gradient(135deg, var(--admin-accent) 0%, var(--admin-accent-strong) 100%);
-  box-shadow: 0 12px 28px rgba(249, 115, 22, 0.24);
+  background: linear-gradient(
+    135deg,
+    var(--restaurant-accent, var(--admin-accent)) 0%,
+    color-mix(in srgb, var(--restaurant-accent, var(--admin-accent-strong)) 82%, black) 100%
+  );
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--restaurant-accent, #f97316) 24%, transparent);
 }
 
 .admin-layout .admin-button-secondary {
@@ -3924,8 +3932,8 @@ h1 {
 }
 
 .admin-layout .admin-link-card:hover {
-  border-color: rgba(249, 115, 22, 0.2);
-  box-shadow: 0 16px 32px rgba(249, 115, 22, 0.1);
+  border-color: color-mix(in srgb, var(--restaurant-accent, #f97316) 20%, white);
+  box-shadow: 0 16px 32px color-mix(in srgb, var(--restaurant-accent, #f97316) 10%, transparent);
 }
 
 .admin-layout .admin-card {
@@ -3966,8 +3974,8 @@ h1 {
 .admin-layout .admin-input:focus,
 .admin-layout .admin-select:focus,
 .admin-layout .admin-textarea:focus {
-  border-color: rgba(249, 115, 22, 0.62);
-  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.12);
+  border-color: color-mix(in srgb, var(--restaurant-accent, #f97316) 62%, white);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--restaurant-accent, #f97316) 12%, transparent);
 }
 
 .admin-layout .admin-textarea {
@@ -3998,7 +4006,7 @@ h1 {
 .admin-layout .admin-fab {
   padding: 13px 16px;
   border-radius: 14px;
-  box-shadow: 0 12px 26px rgba(249, 115, 22, 0.18);
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--restaurant-accent, #f97316) 18%, transparent);
 }
 
 .admin-layout .admin-detail-hero,
@@ -4117,7 +4125,7 @@ h1 {
 
 .admin-layout .admin-overview-cell.is-warning {
   background: linear-gradient(180deg, #ffffff 0%, #fff7ed 100%);
-  border-color: rgba(249, 115, 22, 0.18);
+  border-color: color-mix(in srgb, var(--restaurant-accent, #f97316) 18%, white);
 }
 
 .admin-layout .admin-link-card {

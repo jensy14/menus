@@ -31,3 +31,13 @@ export default async function MenuCodePage({ params }: PageProps) {
     />
   );
 }
+
+export async function generateMetadata({ params }: PageProps) {
+  const { code } = await params;
+  const qr = await getQrLookup(code).catch(() => null);
+
+  return {
+    title: qr?.venue.name ? `${qr.venue.name} · Menú` : "Menú · Menus SaaS",
+    description: qr?.venue.name ? `Explora el menú interactivo de ${qr.venue.name}` : "Menú interactivo"
+  };
+}

@@ -1,0 +1,14 @@
+<svg width="640" height="220" viewBox="0 0 640 220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mar y Fuego">
+  <defs>
+    <linearGradient id="marFuegoWordmark" x1="14" y1="10" x2="630" y2="210" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0F766E"/>
+      <stop offset="1" stop-color="#134E4A"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="10" width="620" height="200" rx="40" fill="white"/>
+  <rect x="30" y="30" width="160" height="160" rx="40" fill="url(#marFuegoWordmark)"/>
+  <path d="M110 56C92 78 80 96 80 115c0 15 9 28 22 35-3-9-1-20 5-28 4-5 8-9 11-15 4 6 9 11 14 17 6 8 8 18 5 28 12-8 20-19 20-35 0-19-12-37-47-61Z" fill="#FFF7ED"/>
+  <path d="M110 98c-10 11-16 22-16 33 0 14 9 26 16 32 7-6 16-18 16-32 0-11-6-22-16-33Z" fill="#F97316"/>
+  <text x="220" y="103" font-family="Georgia, 'Times New Roman', serif" font-size="56" font-weight="700" fill="#0F172A">Mar y Fuego</text>
+  <text x="220" y="147" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" letter-spacing="0.18em" fill="#0F766E">COCINA · MAR · BRASA</text>
+</svg>

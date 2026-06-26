@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { botanaBrand } from "@menus/shared";
+import { getVenueBrand } from "@menus/shared";
 import { AdminDashboard } from "../../components/admin-dashboard";
 import { AdminShell } from "../../components/admin-shell";
 import {
@@ -32,7 +32,8 @@ export default async function AdminPage() {
   return (
     <AdminShell
       session={session}
-      restaurantName="Menus · Botana"
+      restaurantName={getVenueBrand(venueId).name}
+      brandVenueId={venueId}
       activeSection="overview"
       eyebrow="Overview / Control central"
       title="Dashboard administrativo"

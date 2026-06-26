@@ -1,0 +1,12 @@
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mar y Fuego">
+  <defs>
+    <linearGradient id="marFuegoMark" x1="36" y1="28" x2="216" y2="228" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0F766E"/>
+      <stop offset="1" stop-color="#134E4A"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="224" height="224" rx="56" fill="url(#marFuegoMark)"/>
+  <path d="M128 46C110 68 96 88 96 108c0 16 9 28 21 36-3-10-1-22 6-31 4-6 9-10 12-17 4 7 10 12 15 19 6 9 8 20 5 30 13-8 22-20 22-36 0-20-14-40-49-63Z" fill="#FFF7ED"/>
+  <path d="M128 102c-12 13-18 25-18 37 0 16 11 29 18 35 7-6 18-19 18-35 0-12-6-24-18-37Z" fill="#F97316"/>
+  <path d="M70 172c14-12 33-18 58-18s44 6 58 18c-14 12-33 18-58 18s-44-6-58-18Z" fill="#FFF7ED" opacity="0.96"/>
+</svg>

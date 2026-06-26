@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { botanaBrand } from "@menus/shared";
+import { getVenueBrand } from "@menus/shared";
 import type {
   AdminArea,
   AdminMenuCategory,
@@ -82,6 +82,8 @@ export function AdminConsole({
   team
 }: AdminConsoleProps) {
   const router = useRouter();
+  const brand = getVenueBrand(venueId);
+  const displayRestaurantName = restaurantName.trim().length > 0 ? restaurantName : brand.name;
   const categories = menu ?? [];
   const currentAreas = areas ?? [];
   const currentTables = tables ?? [];
@@ -102,7 +104,7 @@ export function AdminConsole({
     price: "8.50",
     etaMinutes: "10",
     mediaType: "image",
-    mediaSrc: botanaBrand.assets.empanadasQueso as string,
+    mediaSrc: brand.logo,
     mediaAlt: "Foto del plato"
   });
   const [areaForm, setAreaForm] = useState({
@@ -149,10 +151,10 @@ export function AdminConsole({
     <main className="console-shell">
       <aside className="console-sidebar">
         <div className="console-brand">
-          <img className="console-brand-mark" src={botanaBrand.assets.mark} alt="Botana" />
+          <img className="console-brand-mark" src={brand.mark} alt={brand.name} />
           <div>
             <p className="console-brand-kicker">Menus SaaS</p>
-            <strong>{restaurantName}</strong>
+            <strong>{displayRestaurantName}</strong>
           </div>
         </div>
 
@@ -172,7 +174,7 @@ export function AdminConsole({
         </div>
 
         <div className="console-sidebar-actions">
-          <Link className="console-button console-button-primary" href={`/menu/${botanaBrand.qrCode}`}>
+          <Link className="console-button console-button-primary" href={`/menu/${brand.demoQrCode}`}>
             Ver demo QR
           </Link>
           <Link className="console-button console-button-secondary" href="/admin/kitchen">
@@ -190,7 +192,7 @@ export function AdminConsole({
             <p className="console-kicker">Console / {session.role === "super_admin" ? "Plataforma" : "Restaurante"}</p>
             <h1>Administración profesional</h1>
             <p className="console-subtitle">
-              Botana es el restaurante dentro de Menus. Desde aquí gestionas menú, mesas, equipo y operación.
+              {brand.name} es el restaurante dentro de Menus. Desde aquí gestionas menú, mesas, equipo y operación.
             </p>
           </div>
 
@@ -208,7 +210,7 @@ export function AdminConsole({
               </summary>
               <div className="console-profile-menu">
                 <Link href="/api/auth/logout">Cerrar sesión</Link>
-                <Link href={`/menu/${botanaBrand.qrCode}`}>Abrir demo</Link>
+                <Link href={`/menu/${brand.demoQrCode}`}>Abrir demo</Link>
               </div>
             </details>
           </div>
@@ -773,8 +775,9 @@ export function AdminConsole({
                     onChange={(event) => setMemberForm((current) => ({ ...current, venueId: event.target.value }))}
                   >
                     <option value="__platform__">Plataforma Menus</option>
-                    <option value={botanaBrand.venueId}>Botana Restaurante</option>
-                    <option value="venue_sunset_foodpark">Botana Food Park</option>
+                    <option value="venue_sunset_kitchen">Restaurante demo</option>
+                    <option value="venue_mar_y_fuego">Mar y Fuego</option>
+                    <option value="venue_sunset_foodpark">Food Park demo</option>
                   </select>
                 </label>
               ) : null}
@@ -814,7 +817,7 @@ export function AdminConsole({
           <div className="console-platform-grid">
             <article className="console-panel">
               <strong>Restaurantes y food parks</strong>
-              <p>Gestiona Botana como restaurante y el food park como un scope de operación separado.</p>
+              <p>Gestiona restaurantes, food parks y scopes de operación de forma separada dentro de la plataforma.</p>
             </article>
             <article className="console-panel">
               <strong>Suscripciones y cobros</strong>

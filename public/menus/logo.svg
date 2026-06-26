@@ -1,0 +1,7 @@
+<svg width="640" height="220" viewBox="0 0 640 220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Menus SaaS">
+  <rect x="10" y="10" width="620" height="200" rx="40" fill="white"/>
+  <rect x="30" y="30" width="160" height="160" rx="40" fill="#111827"/>
+  <path d="M72 176V84h24l32 49 32-49h24v92h-22v-57l-31 46h-6l-31-46v57H72Z" fill="#FFF7ED"/>
+  <text x="220" y="105" font-family="Georgia, 'Times New Roman', serif" font-size="58" font-weight="700" fill="#111827">Menus SaaS</text>
+  <text x="220" y="149" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" letter-spacing="0.18em" fill="#6B7280">RESTAURANTS · ADMIN · QR</text>
+</svg>

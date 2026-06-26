@@ -37,4 +37,11 @@ export interface Venue {
   city: string;
 }
 
-export { botanaBrand, botanaCategoryVisuals, botanaItemVisuals, getBotanaCategoryVisual, getBotanaItemVisual } from "./botana";
+export {
+  botanaBrand,
+  botanaCategoryVisuals,
+  botanaItemVisuals,
+  getBotanaCategoryVisual,
+  getBotanaItemVisual
+} from "./botana";
+export { marYFuegoCategories, marYFuegoMenuItems, marYFuegoVenue } from "./mar-y-fuego";

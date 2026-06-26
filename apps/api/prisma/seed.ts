@@ -1,7 +1,9 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type VenueKind } from "../src/generated/prisma/client";
-import { demoCategories, demoMenuItems } from "@menus/shared/prototype";
-import { botanaBrand } from "@menus/shared";
+import { demoCategories, demoMenuItems } from "../../../packages/shared/src/prototype.ts";
+import { botanaBrand } from "../../../packages/shared/src/botana.ts";
+import { hashAdminPassword } from "../../../packages/shared/src/admin-auth.ts";
+import { marYFuegoCategories, marYFuegoMenuItems, marYFuegoVenue } from "../../../packages/shared/src/mar-y-fuego.ts";
 
 const connectionString =
   process.env.DATABASE_URL ?? "postgresql://menus:menus@localhost:5432/menus?schema=public";
@@ -426,6 +428,276 @@ async function main() {
       }
     ]
   });
+
+  const marYFuegoTenant = await prisma.tenant.upsert({
+    where: { slug: "mercado-360-group" },
+    update: {},
+    create: {
+      name: "Mercado 360 Group",
+      slug: "mercado-360-group"
+    }
+  });
+
+  const marYFuegoRestaurant = await prisma.venue.upsert({
+    where: { id: marYFuegoVenue.id },
+    update: {
+      baseColor: marYFuegoVenue.baseColor
+    },
+    create: {
+      id: marYFuegoVenue.id,
+      tenantId: marYFuegoTenant.id,
+      kind: marYFuegoVenue.kind satisfies VenueKind,
+      name: marYFuegoVenue.name,
+      city: marYFuegoVenue.city,
+      baseColor: marYFuegoVenue.baseColor
+    }
+  });
+
+  const marYFuegoMembers = [
+    {
+      venueId: marYFuegoRestaurant.id,
+      name: "Dueño Mar y Fuego",
+      email: "owner@mar360.local",
+      role: "owner" as const,
+      passwordHash: hashAdminPassword("Mar360Owner123!", "menus-admin-salt-3")
+    },
+    {
+      venueId: marYFuegoRestaurant.id,
+      name: "Cocina Mar y Fuego",
+      email: "kitchen@mar360.local",
+      role: "kitchen" as const
+    },
+    {
+      venueId: marYFuegoRestaurant.id,
+      name: "Sala Mar y Fuego",
+      email: "waiter@mar360.local",
+      role: "waiter" as const
+    }
+  ];
+
+  for (const member of marYFuegoMembers) {
+    const existing = await prisma.adminMember.findFirst({
+      where: {
+        venueId: member.venueId,
+        email: member.email
+      }
+    });
+
+    if (existing) {
+      await prisma.adminMember.update({
+        where: { id: existing.id },
+        data: {
+          name: member.name,
+          role: member.role,
+          active: true
+        }
+      });
+      continue;
+    }
+
+    await prisma.adminMember.create({
+      data: (({ passwordHash: _passwordHash, ...memberData }) => memberData)(member)
+    });
+  }
+
+  const marYFuegoSubscription = await prisma.subscription.findFirst({
+    where: {
+      tenantId: marYFuegoTenant.id,
+      plan: subscriptionPlan
+    }
+  });
+
+  if (marYFuegoSubscription) {
+    await prisma.subscription.update({
+      where: { id: marYFuegoSubscription.id },
+      data: {
+        status: "active",
+        startsAt: new Date(),
+        endsAt: null
+      }
+    });
+  } else {
+    await prisma.subscription.create({
+      data: {
+        tenantId: marYFuegoTenant.id,
+        plan: subscriptionPlan,
+        status: "active",
+        startsAt: new Date()
+      }
+    });
+  }
+
+  const marYFuegoSalon = await prisma.area.upsert({
+    where: {
+      id: "area_mar_y_fuego_salon"
+    },
+    update: {},
+    create: {
+      id: "area_mar_y_fuego_salon",
+      venueId: marYFuegoRestaurant.id,
+      name: "Salón",
+      order: 1
+    }
+  });
+
+  const marYFuegoTerraza = await prisma.area.upsert({
+    where: {
+      id: "area_mar_y_fuego_terraza"
+    },
+    update: {},
+    create: {
+      id: "area_mar_y_fuego_terraza",
+      venueId: marYFuegoRestaurant.id,
+      name: "Terraza",
+      order: 2
+    }
+  });
+
+  const marYFuegoBarra = await prisma.area.upsert({
+    where: {
+      id: "area_mar_y_fuego_barra"
+    },
+    update: {},
+    create: {
+      id: "area_mar_y_fuego_barra",
+      venueId: marYFuegoRestaurant.id,
+      name: "Barra",
+      order: 3
+    }
+  });
+
+  const marYFuegoTable1 = await prisma.table.upsert({
+    where: { code: "qr-mar-y-fuego-01" },
+    update: {},
+    create: {
+      venueId: marYFuegoRestaurant.id,
+      areaId: marYFuegoSalon.id,
+      code: "qr-mar-y-fuego-01",
+      label: "Mesa 1"
+    }
+  });
+
+  const marYFuegoTable2 = await prisma.table.upsert({
+    where: { code: "qr-mar-y-fuego-02" },
+    update: {},
+    create: {
+      venueId: marYFuegoRestaurant.id,
+      areaId: marYFuegoTerraza.id,
+      code: "qr-mar-y-fuego-02",
+      label: "Mesa 2"
+    }
+  });
+
+  const marYFuegoTable3 = await prisma.table.upsert({
+    where: { code: "qr-mar-y-fuego-03" },
+    update: {},
+    create: {
+      venueId: marYFuegoRestaurant.id,
+      areaId: marYFuegoBarra.id,
+      code: "qr-mar-y-fuego-03",
+      label: "Barra 1"
+    }
+  });
+
+  await prisma.qRCode.upsert({
+    where: { tableId: marYFuegoTable1.id },
+    update: { value: marYFuegoTable1.code },
+    create: { tableId: marYFuegoTable1.id, value: marYFuegoTable1.code }
+  });
+
+  await prisma.qRCode.upsert({
+    where: { tableId: marYFuegoTable2.id },
+    update: { value: marYFuegoTable2.code },
+    create: { tableId: marYFuegoTable2.id, value: marYFuegoTable2.code }
+  });
+
+  await prisma.qRCode.upsert({
+    where: { tableId: marYFuegoTable3.id },
+    update: { value: marYFuegoTable3.code },
+    create: { tableId: marYFuegoTable3.id, value: marYFuegoTable3.code }
+  });
+
+  const marYFuegoCategoryIds: Record<string, string> = {};
+  for (const [index, category] of marYFuegoCategories.entries()) {
+    const created = await prisma.menuCategory.upsert({
+      where: {
+        venueId_name: {
+          venueId: marYFuegoRestaurant.id,
+          name: category.name
+        }
+      },
+      update: {
+        emoji: category.emoji,
+        active: true
+      },
+      create: {
+        venueId: marYFuegoRestaurant.id,
+        name: category.name,
+        emoji: category.emoji,
+        order: index
+      }
+    });
+
+    marYFuegoCategoryIds[category.id] = created.id;
+  }
+
+  for (const item of marYFuegoMenuItems) {
+    const created = await prisma.menuItem.upsert({
+      where: {
+        venueId_name: {
+          venueId: marYFuegoRestaurant.id,
+          name: item.name
+        }
+      },
+      update: {
+        categoryId: marYFuegoCategoryIds[item.categoryId],
+        description: item.description,
+        descriptionLong: item.descriptionLong,
+        ingredients: item.ingredients,
+        allergens: item.allergens,
+        calories: item.calories,
+        price: item.price,
+        offerPrice: item.offerPrice,
+        offerLabel: item.offerLabel,
+        featured: item.featured,
+        sortOrder: item.sortOrder,
+        etaMinutes: item.etaMinutes,
+        active: true
+      },
+      create: {
+        venueId: marYFuegoRestaurant.id,
+        categoryId: marYFuegoCategoryIds[item.categoryId],
+        name: item.name,
+        description: item.description,
+        descriptionLong: item.descriptionLong,
+        ingredients: item.ingredients,
+        allergens: item.allergens,
+        calories: item.calories,
+        price: item.price,
+        offerPrice: item.offerPrice,
+        offerLabel: item.offerLabel,
+        featured: item.featured,
+        sortOrder: item.sortOrder,
+        etaMinutes: item.etaMinutes
+      }
+    });
+
+    await prisma.menuItemMedia.deleteMany({
+      where: {
+        menuItemId: created.id
+      }
+    });
+
+    await prisma.menuItemMedia.createMany({
+      data: item.media.map((media, index) => ({
+        menuItemId: created.id,
+        type: media.type,
+        src: media.src,
+        alt: media.alt,
+        order: index
+      }))
+    });
+  }
 
   void foodpark;
 }

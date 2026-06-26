@@ -42,6 +42,14 @@ export const demoAdminAccounts: Array<AdminLoginAccount> = [
     name: "Dueño Botana",
     role: "owner",
     venueId: "venue_sunset_kitchen"
+  },
+  {
+    email: "owner@mar360.local",
+    password: "Mar360Owner123!",
+    passwordHash: hashAdminPassword("Mar360Owner123!", "menus-admin-salt-3"),
+    name: "Dueño Mar y Fuego",
+    role: "owner",
+    venueId: "venue_mar_y_fuego"
   }
 ];
 

@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./prototype": "./src/prototype.ts",
+    "./mar-y-fuego": "./src/mar-y-fuego.ts",
     "./botana": "./src/botana.ts",
     "./admin-auth": "./src/admin-auth.ts"
   },

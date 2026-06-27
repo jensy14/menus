@@ -15,19 +15,17 @@ export default async function LoginPage() {
         <article className="login-card">
           <div className="login-card-glow" aria-hidden="true" />
           <div className="login-brand-lockup">
-            <div className="login-brand-logo-badge" aria-hidden="true">
-              <img className="login-brand-logo" src="/menus/logo-mark.svg" alt="Menus" />
+            <div className="login-brand-logo-frame">
+              <img className="login-brand-logo" src="/menu-brand.png" alt="Menu" />
             </div>
-            <div className="login-card-form">
-              <AdminLoginForm
-                demos={demoAdminAccounts.map((account) => ({
-                  email: account.email,
-                  password: account.password,
-                  name: account.name,
-                  role: account.role
-                }))}
-              />
-            </div>
+            <AdminLoginForm
+              demos={demoAdminAccounts.map((account) => ({
+                email: account.email,
+                password: account.password,
+                name: account.name,
+                role: account.role
+              }))}
+            />
           </div>
         </article>
       </section>

@@ -4120,24 +4120,24 @@ h1 {
 }
 
 .admin-layout {
-  --admin-bg: #f5f5f4;
+  --admin-bg: #f4f7ff;
   --admin-surface: rgba(255, 255, 255, 0.94);
   --admin-surface-strong: #ffffff;
-  --admin-border: rgba(28, 25, 23, 0.08);
-  --admin-border-strong: rgba(28, 25, 23, 0.12);
-  --admin-text: #1c1917;
-  --admin-muted: #78716c;
-  --admin-subtle: #a8a29e;
-  --admin-accent: #f97316;
-  --admin-accent-strong: #ea580c;
-  --admin-accent-soft: #ffedd5;
-  --admin-shadow: 0 18px 44px rgba(28, 25, 23, 0.08);
-  --admin-shadow-soft: 0 10px 24px rgba(28, 25, 23, 0.05);
+  --admin-border: rgba(24, 38, 82, 0.1);
+  --admin-border-strong: rgba(24, 38, 82, 0.16);
+  --admin-text: #111827;
+  --admin-muted: #5f6b84;
+  --admin-subtle: #93a0bc;
+  --admin-accent: #1f3b85;
+  --admin-accent-strong: #0f2d6f;
+  --admin-accent-soft: #e2eaff;
+  --admin-shadow: 0 18px 44px rgba(24, 38, 82, 0.1);
+  --admin-shadow-soft: 0 10px 24px rgba(24, 38, 82, 0.06);
   font-family: var(--font-admin);
   background:
-    radial-gradient(circle at top left, color-mix(in srgb, var(--restaurant-accent, #f97316) 10%, white), transparent 24%),
-    radial-gradient(circle at top right, rgba(28, 25, 23, 0.03), transparent 28%),
-    linear-gradient(180deg, #fafaf9 0%, #f5f5f4 100%);
+    radial-gradient(circle at top left, color-mix(in srgb, var(--restaurant-accent, #1f3b85) 12%, white), transparent 24%),
+    radial-gradient(circle at top right, rgba(15, 45, 111, 0.04), transparent 28%),
+    linear-gradient(180deg, #f9fbff 0%, #eef3ff 100%);
   color: var(--admin-text);
 }
 
@@ -4169,7 +4169,7 @@ h1 {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--restaurant-accent, #f97316) 12%, white);
+  background: color-mix(in srgb, var(--restaurant-accent, #1f3b85) 12%, white);
 }
 
 .admin-layout .admin-nav {
@@ -4185,18 +4185,18 @@ h1 {
 }
 
 .admin-layout .admin-nav-link:hover {
-  background: color-mix(in srgb, var(--restaurant-accent, #f97316) 8%, white);
-  border-color: color-mix(in srgb, var(--restaurant-accent, #f97316) 18%, white);
+  background: color-mix(in srgb, var(--restaurant-accent, #1f3b85) 8%, white);
+  border-color: color-mix(in srgb, var(--restaurant-accent, #1f3b85) 18%, white);
 }
 
 .admin-layout .admin-nav-link.is-active {
   color: var(--admin-text);
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--restaurant-accent, #f97316) 16%, white),
-    color-mix(in srgb, var(--restaurant-accent, #f97316) 8%, white)
+    color-mix(in srgb, var(--restaurant-accent, #1f3b85) 16%, white),
+    color-mix(in srgb, var(--restaurant-accent, #1f3b85) 8%, white)
   );
-  border-color: color-mix(in srgb, var(--restaurant-accent, #f97316) 22%, white);
+  border-color: color-mix(in srgb, var(--restaurant-accent, #1f3b85) 22%, white);
 }
 
 .admin-layout .admin-session-card {
@@ -4232,7 +4232,7 @@ h1 {
 
 .admin-layout .admin-role-chip {
   color: var(--restaurant-accent, var(--admin-accent-strong));
-  background: color-mix(in srgb, var(--restaurant-accent, #f97316) 14%, white);
+  background: color-mix(in srgb, var(--restaurant-accent, #1f3b85) 14%, white);
 }
 
 .admin-layout .admin-button {
@@ -4247,7 +4247,7 @@ h1 {
     var(--restaurant-accent, var(--admin-accent)) 0%,
     color-mix(in srgb, var(--restaurant-accent, var(--admin-accent-strong)) 82%, black) 100%
   );
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--restaurant-accent, #f97316) 24%, transparent);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--restaurant-accent, #1f3b85) 24%, transparent);
 }
 
 .admin-layout .admin-button-secondary {
@@ -4370,8 +4370,8 @@ h1 {
 }
 
 .admin-layout .admin-link-card:hover {
-  border-color: color-mix(in srgb, var(--restaurant-accent, #f97316) 20%, white);
-  box-shadow: 0 16px 32px color-mix(in srgb, var(--restaurant-accent, #f97316) 10%, transparent);
+  border-color: color-mix(in srgb, var(--restaurant-accent, #1f3b85) 20%, white);
+  box-shadow: 0 16px 32px color-mix(in srgb, var(--restaurant-accent, #1f3b85) 10%, transparent);
 }
 
 .admin-layout .admin-card {
@@ -4412,8 +4412,8 @@ h1 {
 .admin-layout .admin-input:focus,
 .admin-layout .admin-select:focus,
 .admin-layout .admin-textarea:focus {
-  border-color: color-mix(in srgb, var(--restaurant-accent, #f97316) 62%, white);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--restaurant-accent, #f97316) 12%, transparent);
+  border-color: color-mix(in srgb, var(--restaurant-accent, #1f3b85) 62%, white);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--restaurant-accent, #1f3b85) 12%, transparent);
 }
 
 .admin-layout .admin-textarea {
@@ -4444,7 +4444,7 @@ h1 {
 .admin-layout .admin-fab {
   padding: 13px 16px;
   border-radius: 14px;
-  box-shadow: 0 12px 26px color-mix(in srgb, var(--restaurant-accent, #f97316) 18%, transparent);
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--restaurant-accent, #1f3b85) 18%, transparent);
 }
 
 .admin-layout .admin-detail-hero,
@@ -4563,7 +4563,7 @@ h1 {
 
 .admin-layout .admin-overview-cell.is-warning {
   background: linear-gradient(180deg, #ffffff 0%, #fff7ed 100%);
-  border-color: color-mix(in srgb, var(--restaurant-accent, #f97316) 18%, white);
+  border-color: color-mix(in srgb, var(--restaurant-accent, #1f3b85) 18%, white);
 }
 
 .admin-layout .admin-link-card {
@@ -4604,6 +4604,94 @@ h1 {
 
 .login-shell .notice-error {
   border-radius: 16px;
+}
+
+.login-shell-centered {
+  min-height: calc(100vh - 48px);
+  align-items: center;
+  background:
+    radial-gradient(circle at top left, rgba(31, 59, 133, 0.14), transparent 28%),
+    radial-gradient(circle at top right, rgba(91, 124, 218, 0.18), transparent 30%),
+    radial-gradient(circle at bottom left, rgba(255, 247, 237, 0.92), transparent 26%),
+    linear-gradient(160deg, #f8fbff 0%, #eef3ff 46%, #e9efff 100%);
+}
+
+.login-card {
+  border-color: rgba(24, 38, 82, 0.12);
+  box-shadow: 0 34px 110px rgba(24, 38, 82, 0.16);
+}
+
+.login-card-glow {
+  background: radial-gradient(circle, rgba(31, 59, 133, 0.1), transparent 68%);
+}
+
+.login-brand-logo {
+  filter: drop-shadow(0 10px 24px rgba(15, 45, 111, 0.1));
+}
+
+.login-card .eyebrow,
+.login-card-kicker {
+  color: #1f3b85;
+}
+
+.login-card .lede {
+  color: color-mix(in srgb, #0f2d6f 56%, #6a7489);
+}
+
+.login-demo-chip {
+  border-color: rgba(24, 38, 82, 0.08);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(241, 245, 255, 0.68)),
+    rgba(255, 255, 255, 0.72);
+}
+
+.login-demo-chip span {
+  color: color-mix(in srgb, #1f3b85 72%, white);
+}
+
+.login-demo-chip strong {
+  color: #0f2d6f;
+}
+
+.login-notice-error {
+  border: 1px solid rgba(31, 59, 133, 0.14);
+  background: rgba(31, 59, 133, 0.08);
+  color: #0f2d6f;
+}
+
+.login-form {
+  border-color: rgba(24, 38, 82, 0.1);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(246, 249, 255, 0.82)),
+    rgba(255, 255, 255, 0.74);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.84), 0 18px 42px rgba(24, 38, 82, 0.08);
+}
+
+.field span {
+  color: #1f3b85;
+}
+
+.field input {
+  border-color: rgba(24, 38, 82, 0.12);
+}
+
+.field input:focus {
+  border-color: rgba(31, 59, 133, 0.34);
+  box-shadow: 0 0 0 4px rgba(31, 59, 133, 0.08);
+}
+
+.login-form .primary {
+  background: linear-gradient(135deg, #0f2d6f 0%, #3755c8 100%);
+  box-shadow: 0 16px 32px rgba(31, 59, 133, 0.22);
+}
+
+.login-demo-button {
+  border-color: rgba(24, 38, 82, 0.1);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(241, 245, 255, 0.8)),
+    rgba(255, 255, 255, 0.76);
+  color: #1f3b85;
+  box-shadow: 0 10px 24px rgba(24, 38, 82, 0.06);
 }
 
 @media (max-width: 1280px) {

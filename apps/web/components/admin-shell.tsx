@@ -48,17 +48,20 @@ export function AdminShell({
 }: AdminShellProps) {
   const brand = getVenueBrand(brandVenueId ?? session.venueId);
   const displayRestaurantName = restaurantName.trim().length > 0 ? restaurantName : brand.name;
-  const shellStyle = { ["--restaurant-accent" as string]: brand.accent } as CSSProperties;
+  const shellStyle = { ["--restaurant-accent" as string]: "#1f3b85" } as CSSProperties;
   const visibleNavItems = navItems.filter((item) => item.key !== "platform" || session.role === "super_admin");
 
   return (
     <main className="admin-layout" style={shellStyle}>
       <aside className="admin-sidebar">
         <div className="admin-brand">
-          <img className="admin-brand-mark" src={brand.mark} alt={brand.name} />
-          <div>
-            <p className="admin-brand-kicker">Menus SaaS</p>
-            <strong>{displayRestaurantName}</strong>
+          <div className="admin-brand-badge">
+            <img className="admin-brand-logo" src="/menu-brand.png" alt="Menus SaaS" />
+          </div>
+          <div className="admin-brand-copy">
+            <p className="admin-brand-kicker">Panel administrativo</p>
+            <strong>Menus SaaS</strong>
+            <span>{displayRestaurantName}</span>
           </div>
         </div>
 
@@ -75,10 +78,13 @@ export function AdminShell({
         </nav>
 
         <div className="admin-session-card">
-          <span className="admin-session-label">Sesión</span>
+          <span className="admin-session-label">Sesión activa</span>
           <strong>{session.name}</strong>
           <p>{session.email}</p>
-          <span className="admin-role-chip">{formatRole(session.role)}</span>
+          <div className="admin-session-meta">
+            <span className="admin-role-chip">{formatRole(session.role)}</span>
+            <span className="admin-session-venue">{displayRestaurantName}</span>
+          </div>
         </div>
 
         <div className="admin-sidebar-actions">

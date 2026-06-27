@@ -54,7 +54,7 @@ export function AdminLoginForm({ demos }: AdminLoginFormProps) {
   }
 
   return (
-    <form className="login-form" onSubmit={handleSubmit} autoComplete="off">
+    <form className="login-form" onSubmit={handleSubmit}>
       <label className="field">
         <span>Email</span>
         <input
@@ -62,7 +62,6 @@ export function AdminLoginForm({ demos }: AdminLoginFormProps) {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder="admin@botana.local"
-          autoComplete="off"
           data-bwignore="true"
           data-1p-ignore="true"
           data-lpignore="true"
@@ -75,7 +74,6 @@ export function AdminLoginForm({ demos }: AdminLoginFormProps) {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           placeholder="BotanaAdmin123!"
-          autoComplete="new-password"
           data-bwignore="true"
           data-1p-ignore="true"
           data-lpignore="true"

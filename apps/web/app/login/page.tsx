@@ -5,7 +5,7 @@ import { getAdminSession } from "../../lib/admin-session";
 
 export default async function LoginPage() {
   const session = await getAdminSession();
-  if (session) {
+  if (session && process.env.NODE_ENV === "production") {
     redirect("/admin");
   }
 
@@ -16,7 +16,7 @@ export default async function LoginPage() {
           <div className="login-card-glow" aria-hidden="true" />
           <div className="login-brand-lockup">
             <div className="login-brand-logo-frame">
-              <img className="login-brand-logo" src="/menus/logo.svg" alt="Menus SaaS" />
+              <img className="login-brand-logo" src="/menu-brand.png" alt="Menus SaaS" />
             </div>
             <AdminLoginForm
               demos={demoAdminAccounts.map((account) => ({

@@ -54,7 +54,7 @@ export function AdminLoginForm({ demos }: AdminLoginFormProps) {
   }
 
   return (
-    <form className="panel login-form" onSubmit={handleSubmit}>
+    <form className="login-form" onSubmit={handleSubmit}>
       <label className="field">
         <span>Email</span>
         <input
@@ -75,7 +75,7 @@ export function AdminLoginForm({ demos }: AdminLoginFormProps) {
           autoComplete="current-password"
         />
       </label>
-      {error ? <p className="notice notice-error">{error}</p> : null}
+      {error ? <p className="notice notice-error login-notice-error">{error}</p> : null}
       <div className="login-form-actions">
         <button className="primary" type="submit" disabled={loading}>
           {loading ? "Entrando..." : "Entrar"}

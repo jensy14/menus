@@ -2027,7 +2027,7 @@ h1 {
 }
 
 .login-brand-logo-frame {
-  width: min(320px, 44vw);
+  width: min(420px, 58vw);
   aspect-ratio: 2.55 / 1;
   border-radius: 22px;
   overflow: hidden;

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getVenueBrand } from "@menus/shared";
 import type { CSSProperties, ReactNode } from "react";
-import { AdminRefreshButton } from "./admin-refresh-button";
 
 const navItems = [
   { key: "overview", label: "Resumen", href: "/admin" },
@@ -50,6 +49,11 @@ export function AdminShell({
   const displayRestaurantName = restaurantName.trim().length > 0 ? restaurantName : brand.name;
   const shellStyle = { ["--restaurant-accent" as string]: "#1f3b85" } as CSSProperties;
   const visibleNavItems = navItems.filter((item) => item.key !== "platform" || session.role === "super_admin");
+  const configItems = visibleNavItems.filter((item) => item.key === "spaces" || item.key === "team");
+  const mainItems = visibleNavItems.filter(
+    (item) => item.key !== "spaces" && item.key !== "team" && item.key !== "platform" && item.key !== "operations"
+  );
+  const platformItems = visibleNavItems.filter((item) => item.key === "platform");
 
   return (
     <main className="admin-layout" style={shellStyle}>
@@ -66,26 +70,53 @@ export function AdminShell({
         </div>
 
         <nav className="admin-nav" aria-label="Navegación del panel">
-          {visibleNavItems.map((item) => (
-            <Link
-              key={item.key}
-              href={item.href}
-              className={`admin-nav-link${item.key === activeSection ? " is-active" : ""}`}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="admin-session-card">
-          <span className="admin-session-label">Sesión activa</span>
-          <strong>{session.name}</strong>
-          <p>{session.email}</p>
-          <div className="admin-session-meta">
-            <span className="admin-role-chip">{formatRole(session.role)}</span>
-            <span className="admin-session-venue">{displayRestaurantName}</span>
+          <div className="admin-nav-group">
+            <p className="admin-nav-group-title">Principal</p>
+            <div className="admin-nav-list">
+              {mainItems.map((item) => (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  className={`admin-nav-link${item.key === activeSection ? " is-active" : ""}`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
+
+          <div className="admin-nav-group">
+            <p className="admin-nav-group-title">Configuración</p>
+            <div className="admin-nav-list">
+              {configItems.map((item) => (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  className={`admin-nav-link${item.key === activeSection ? " is-active" : ""}`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {platformItems.length > 0 ? (
+            <div className="admin-nav-group">
+              <p className="admin-nav-group-title">Plataforma</p>
+              <div className="admin-nav-list">
+                {platformItems.map((item) => (
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    className={`admin-nav-link${item.key === activeSection ? " is-active" : ""}`}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </nav>
 
         <div className="admin-sidebar-actions">
           <Link className="admin-button admin-button-primary" href={`/menu/${brand.demoQrCode}`}>
@@ -110,10 +141,13 @@ export function AdminShell({
 
           <div className="admin-header-actions">
             {primaryAction}
-            <AdminRefreshButton />
             <details className="admin-profile">
               <summary className="admin-profile-trigger">
-                <span className="admin-avatar">{session.name.slice(0, 1)}</span>
+                <span className="admin-profile-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                    <path d="M12 12a4.75 4.75 0 1 0-4.75-4.75A4.76 4.76 0 0 0 12 12Zm0 2.25c-4.02 0-7.5 2.07-7.5 4.75V20h15v-.99c0-2.68-3.48-4.76-7.5-4.76Z" />
+                  </svg>
+                </span>
                 <span>
                   <strong>{session.name}</strong>
                   <small>{formatRole(session.role)}</small>

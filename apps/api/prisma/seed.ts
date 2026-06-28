@@ -489,14 +489,15 @@ async function main() {
         data: {
           name: member.name,
           role: member.role,
-          active: true
+          active: true,
+          passwordHash: member.passwordHash ?? existing.passwordHash ?? null
         }
       });
       continue;
     }
 
     await prisma.adminMember.create({
-      data: (({ passwordHash: _passwordHash, ...memberData }) => memberData)(member)
+      data: member
     });
   }
 

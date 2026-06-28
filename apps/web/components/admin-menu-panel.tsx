@@ -253,7 +253,6 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
     if (selected) {
       setSelectedItemId(selected.id);
       setItemDraft(createItemDraft(selected, selected.categoryId));
-      setItemEditing(false);
     }
   }, [categories, itemCategoryFilter, itemMode, items, selectedItemId]);
 
@@ -726,7 +725,7 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                             setItemMode("list");
                             setSelectedItemId(item.id);
                             setItemDraft(createItemDraft(item, item.categoryId));
-                            setItemEditing(false);
+                            setItemEditing(true);
                             setItemDialogOpen(true);
                           }}
                           onKeyDown={(event) => {
@@ -736,7 +735,7 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                               setItemMode("list");
                               setSelectedItemId(item.id);
                               setItemDraft(createItemDraft(item, item.categoryId));
-                              setItemEditing(false);
+                              setItemEditing(true);
                               setItemDialogOpen(true);
                             }
                           }}

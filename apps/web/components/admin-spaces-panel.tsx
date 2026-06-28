@@ -95,9 +95,9 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
   const [tableMode, setTableMode] = useState<"create" | "edit">("edit");
   const [selectedTable, setSelectedTable] = useState<AdminTable | null>(null);
   const [tableDraft, setTableDraft] = useState<TableDraft>(createTableDraft());
+  const [areaDialogOpen, setAreaDialogOpen] = useState(false);
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(currentAreas[0]?.id ?? null);
-  const [areaMode, setAreaMode] = useState<"list" | "create">("list");
-  const [areaEditing, setAreaEditing] = useState(false);
+  const [areaMode, setAreaMode] = useState<"create" | "edit">("edit");
   const [areaDraft, setAreaDraft] = useState<AreaDraft>(createAreaDraft(currentAreas[0]));
 
   useEffect(() => {
@@ -112,7 +112,6 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
   useEffect(() => {
     if (areaMode === "create") {
       setAreaDraft(createAreaDraft());
-      setAreaEditing(true);
       return;
     }
 
@@ -120,7 +119,6 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
     if (selected) {
       setSelectedAreaId(selected.id);
       setAreaDraft(createAreaDraft(selected));
-      setAreaEditing(false);
     }
   }, [areaMode, currentAreas, selectedAreaId]);
 
@@ -259,7 +257,7 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
           }),
         "Área creada",
         () => {
-          setAreaMode("list");
+          setAreaDialogOpen(false);
         }
       );
       return;
@@ -278,9 +276,23 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
         }),
       "Área actualizada",
       () => {
-        setAreaEditing(false);
+        setAreaDialogOpen(false);
       }
     );
+  }
+
+  function openCreateAreaDialog() {
+    setAreaMode("create");
+    setSelectedAreaId(null);
+    setAreaDraft(createAreaDraft());
+    setAreaDialogOpen(true);
+  }
+
+  function openEditAreaDialog(area: AdminArea) {
+    setAreaMode("edit");
+    setSelectedAreaId(area.id);
+    setAreaDraft(createAreaDraft(area));
+    setAreaDialogOpen(true);
   }
 
   const summary = {
@@ -491,85 +503,78 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
             <p className="admin-section-kicker">Áreas</p>
             <h2>Estructura de salón</h2>
           </div>
-          <button
-            className="admin-button admin-button-primary"
-            type="button"
-            onClick={() => {
-              setAreaMode("create");
-              setAreaDraft(createAreaDraft());
-              setSelectedAreaId(null);
-              setAreaEditing(true);
-            }}
-          >
+          <button className="admin-button admin-button-primary" type="button" onClick={openCreateAreaDialog}>
             + Nueva área
           </button>
         </div>
 
-        <div className="admin-dual-grid">
-          <article className="admin-card">
+        <article className="admin-card">
+          <div className="admin-card-head">
+            <div>
+              <p className="admin-section-kicker">Listado</p>
+              <h3>Áreas registradas</h3>
+            </div>
+            <span className="admin-mini-chip">{currentAreas.length}</span>
+          </div>
+
+          <ul className="admin-list">
+            {currentAreas.length === 0 ? (
+              <li className="admin-empty-inline">Sin áreas configuradas.</li>
+            ) : (
+              currentAreas.map((area) => (
+                <li
+                  key={area.id}
+                  className={`admin-list-item ${area.id === selectedArea?.id ? "is-selected" : ""}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openEditAreaDialog(area)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      openEditAreaDialog(area);
+                    }
+                  }}
+                >
+                  <div>
+                    <strong>{area.name}</strong>
+                    <p>{area.tablesCount} mesas · orden {area.order}</p>
+                  </div>
+                  <span className="admin-row-arrow">›</span>
+                </li>
+              ))
+            )}
+          </ul>
+        </article>
+      </section>
+
+      {areaDialogOpen ? (
+        <div className="admin-modal-backdrop" role="presentation" onClick={() => setAreaDialogOpen(false)}>
+          <section
+            className="admin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="area-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="admin-card-head">
               <div>
-                <p className="admin-section-kicker">Listado</p>
-                <h3>Áreas registradas</h3>
+                <p className="admin-section-kicker">{areaMode === "create" ? "Nueva área" : "Editar área"}</p>
+                <h3 id="area-modal-title">{areaMode === "create" ? "Crear área" : selectedArea?.name ?? "Editar área"}</h3>
+                <p className="admin-paragraph">Editar áreas siempre ocurre en modal, igual que el resto del CRUD.</p>
               </div>
-              <span className="admin-mini-chip">{currentAreas.length}</span>
+              <button className="admin-button admin-button-secondary" type="button" onClick={() => setAreaDialogOpen(false)}>
+                Cerrar
+              </button>
             </div>
 
-            <ul className="admin-list">
-              {currentAreas.length === 0 ? (
-                <li className="admin-empty-inline">Sin áreas configuradas.</li>
-              ) : (
-                currentAreas.map((area) => (
-                  <li
-                    key={area.id}
-                    className={`admin-list-item ${area.id === selectedArea?.id ? "is-selected" : ""}`}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      setAreaMode("list");
-                      setSelectedAreaId(area.id);
-                      setAreaDraft(createAreaDraft(area));
-                      setAreaEditing(false);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        setAreaMode("list");
-                        setSelectedAreaId(area.id);
-                        setAreaDraft(createAreaDraft(area));
-                        setAreaEditing(false);
-                      }
-                    }}
-                  >
-                    <div>
-                      <strong>{area.name}</strong>
-                      <p>{area.tablesCount} mesas · orden {area.order}</p>
-                    </div>
-                    <span className="admin-row-arrow">›</span>
-                  </li>
-                ))
-              )}
-            </ul>
-          </article>
-
-          <article className="admin-card admin-form">
-            <div className="admin-card-head">
-              <div>
-                <p className="admin-section-kicker">{areaMode === "create" ? "Nueva área" : "Detalle"}</p>
-                <h3>{areaMode === "create" ? "Crear área" : selectedArea?.name ?? "Selecciona un área"}</h3>
-              </div>
-              {selectedArea ? <span className="admin-mini-chip">{selectedArea.tablesCount} mesas</span> : null}
-            </div>
-
-            {selectedArea || areaMode === "create" ? (
-              <>
+            <div className="admin-detail-grid">
+              <section className="admin-detail-section">
                 <label className="admin-field">
                   <span>Nombre</span>
                   <input
                     className="admin-input"
                     value={areaDraft.name}
                     onChange={(event) => setAreaDraft((current) => ({ ...current, name: event.target.value }))}
-                    disabled={!areaEditing}
                   />
                 </label>
 
@@ -580,51 +585,46 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
                     type="number"
                     value={areaDraft.order}
                     onChange={(event) => setAreaDraft((current) => ({ ...current, order: event.target.value }))}
-                    disabled={!areaEditing}
                   />
                 </label>
+              </section>
 
-                <div className="admin-detail-actions">
-                  {!areaEditing ? (
-                    <button className="admin-button admin-button-secondary" type="button" onClick={() => setAreaEditing(true)}>
-                      Editar
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        className="admin-button admin-button-secondary"
-                        type="button"
-                        onClick={() => {
-                          if (areaMode === "create") {
-                            setAreaDraft(createAreaDraft());
-                          } else if (selectedArea) {
-                            setAreaDraft(createAreaDraft(selectedArea));
-                            setAreaEditing(false);
-                          }
-                        }}
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        className="admin-button admin-button-primary"
-                        type="button"
-                        onClick={() => void saveArea()}
-                        disabled={saving === "create-area" || saving?.startsWith("update-area-")}
-                      >
-                        {isPending || saving === "create-area" || saving?.startsWith("update-area-")
-                          ? "Guardando..."
-                          : "Guardar cambios"}
-                      </button>
-                    </>
-                  )}
+              <section className="admin-detail-section">
+                <div className="admin-card-head">
+                  <div>
+                    <p className="admin-section-kicker">Resumen</p>
+                    <h4>{areaMode === "create" ? "Área nueva" : selectedArea?.name ?? "Área seleccionada"}</h4>
+                  </div>
+                  {selectedArea ? <span className="admin-mini-chip">{selectedArea.tablesCount} mesas</span> : null}
                 </div>
-              </>
-            ) : (
-              <div className="admin-empty-inline">Selecciona un área o crea una nueva.</div>
-            )}
-          </article>
+                <div className="admin-empty-inline">
+                  {areaMode === "create"
+                    ? "Esta área se creará con la estructura y orden que definas."
+                    : "Los cambios se guardan directamente desde este modal."}
+                </div>
+              </section>
+            </div>
+
+            <div className="admin-detail-actions">
+              <button className="admin-button admin-button-secondary" type="button" onClick={() => setAreaDialogOpen(false)}>
+                Cancelar
+              </button>
+              <button
+                className="admin-button admin-button-primary"
+                type="button"
+                onClick={() => void saveArea()}
+                disabled={saving === "create-area" || saving?.startsWith("update-area-")}
+              >
+                {isPending || saving === "create-area" || saving?.startsWith("update-area-")
+                  ? "Guardando..."
+                  : areaMode === "create"
+                    ? "Crear área"
+                    : "Guardar cambios"}
+              </button>
+            </div>
+          </section>
         </div>
-      </section>
+      ) : null}
 
       {tableDialogOpen ? (
         <div className="admin-modal-backdrop" role="presentation" onClick={() => setTableDialogOpen(false)}>

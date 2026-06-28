@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import QRCode from "qrcode";
 import type { AdminArea, AdminTable } from "../lib/api";
 import {
   createAdminArea,
@@ -95,6 +96,7 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
   const [tableMode, setTableMode] = useState<"create" | "edit">("edit");
   const [selectedTable, setSelectedTable] = useState<AdminTable | null>(null);
   const [tableDraft, setTableDraft] = useState<TableDraft>(createTableDraft());
+  const [tableQrDataUrl, setTableQrDataUrl] = useState("");
   const [areaDialogOpen, setAreaDialogOpen] = useState(false);
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(currentAreas[0]?.id ?? null);
   const [areaMode, setAreaMode] = useState<"create" | "edit">("edit");
@@ -148,6 +150,34 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
       setPage(totalPages);
     }
   }, [page, totalPages]);
+
+  useEffect(() => {
+    const code = tableDraft.code.trim();
+    if (!code) {
+      setTableQrDataUrl("");
+      return;
+    }
+
+    let cancelled = false;
+
+    void QRCode.toDataURL(`${window.location.origin}/menu/${code}`, {
+      margin: 1,
+      width: 280,
+      errorCorrectionLevel: "M",
+      color: {
+        dark: "#0f2d6f",
+        light: "#ffffff"
+      }
+    }).then((dataUrl) => {
+      if (!cancelled) {
+        setTableQrDataUrl(dataUrl);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tableDraft.code]);
 
   async function runAction(
     action: string,
@@ -243,6 +273,15 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
         setSelectedTable(null);
       }
     );
+  }
+
+  function openTableQrPrint() {
+    const code = tableDraft.code.trim();
+    if (!code) {
+      return;
+    }
+
+    window.open(`/admin/spaces/print/${encodeURIComponent(code)}`, "_blank", "noopener,noreferrer,width=900,height=1200");
   }
 
   async function saveArea() {
@@ -667,6 +706,21 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
                     onChange={(event) => setTableDraft((current) => ({ ...current, code: event.target.value }))}
                   />
                 </label>
+
+                <div className="admin-qr-panel">
+                  <div className="admin-qr-preview">
+                    {tableQrDataUrl ? (
+                      <img src={tableQrDataUrl} alt={`Código QR de ${tableDraft.label || selectedTable?.label || "la mesa"}`} />
+                    ) : (
+                      <div className="admin-empty-inline">Escribe o confirma el código QR para generar la imagen.</div>
+                    )}
+                  </div>
+                  <div className="admin-qr-copy">
+                    <span>Escaneable para el comensal</span>
+                    <strong>{tableDraft.code || selectedTable?.code || "Sin código"}</strong>
+                    <p>Este QR apunta directamente al menú público de la mesa.</p>
+                  </div>
+                </div>
               </section>
 
               <section className="admin-detail-section">
@@ -719,6 +773,14 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
               ) : null}
               <button className="admin-button admin-button-secondary" type="button" onClick={() => setTableDialogOpen(false)}>
                 Cancelar
+              </button>
+              <button
+                className="admin-button admin-button-secondary"
+                type="button"
+                onClick={openTableQrPrint}
+                disabled={!tableDraft.code.trim()}
+              >
+                Imprimir QR
               </button>
               <button
                 className="admin-button admin-button-primary"

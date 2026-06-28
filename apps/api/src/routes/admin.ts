@@ -1138,6 +1138,17 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       }
     });
 
+    await prisma.qRCode.upsert({
+      where: { tableId: updated.id },
+      update: {
+        value: updated.code
+      },
+      create: {
+        tableId: updated.id,
+        value: updated.code
+      }
+    });
+
     return {
       success: true,
       data: {

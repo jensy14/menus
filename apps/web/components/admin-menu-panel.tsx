@@ -33,6 +33,7 @@ function formatDateTime(value: string | null | undefined) {
   }
 
   return date.toLocaleString("es-DO", {
+    timeZone: "America/Santo_Domingo",
     year: "numeric",
     month: "short",
     day: "2-digit",

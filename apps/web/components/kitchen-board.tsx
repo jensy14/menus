@@ -48,6 +48,7 @@ function matchesBucket(
 
 function formatTime(value: string) {
   return new Date(value).toLocaleTimeString("es-DO", {
+    timeZone: "America/Santo_Domingo",
     hour: "2-digit",
     minute: "2-digit"
   });

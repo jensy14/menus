@@ -55,10 +55,10 @@ async function main() {
   const members = [
     {
       venueId: null,
-      name: "Super Admin Botana",
-      email: "admin@botana.local",
+      name: "Super Admin Menus",
+      email: "admin@menus.local",
       role: "super_admin" as const,
-      passwordHash: "menus-admin-salt-1:ab4830b1e05781f3639f90bcc4c59f964da3beb68e2c5cf4c3d8c441dd468e537de19c7cc0cd9f135e53cef6952b29230b0f97ea52ccf95fd40a8171b833330c"
+      passwordHash: "menus-admin-salt-platform-1:8c3dc112128c47d1d3105e77d7d2586718b3993510ed0c942d88282bba32c4f5205efd61bc37db597b1e35826148eade16d91c7d04a50eccab0572b5df0793a8"
     },
     {
       venueId: restaurant.id,
@@ -80,6 +80,18 @@ async function main() {
       role: "manager" as const
     }
   ];
+
+  await prisma.adminMember.updateMany({
+    where: {
+      email: "admin@botana.local",
+      role: "super_admin",
+      venueId: null
+    },
+    data: {
+      active: false,
+      name: "Super Admin Botana (desactivado)"
+    }
+  });
 
   for (const member of members) {
     const existing = await prisma.adminMember.findFirst({

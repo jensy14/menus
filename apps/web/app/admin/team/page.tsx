@@ -11,20 +11,20 @@ export default async function AdminTeamPage() {
     redirect("/login");
   }
 
-  const { session, venueId, cookieHeader } = context;
-  const team = await getAdminTeam(session.role === "super_admin" ? undefined : venueId, { cookie: cookieHeader }).catch(() => []);
+  const { session, venueId, activeVenueId, cookieHeader } = context;
+  const team = await getAdminTeam(session.role === "super_admin" ? undefined : activeVenueId, { cookie: cookieHeader }).catch(() => []);
 
   return (
     <AdminShell
       session={session}
-      restaurantName={getVenueBrand(venueId).name}
+      restaurantName={session.role === "super_admin" ? getVenueBrand(null).name : getVenueBrand(activeVenueId).name}
       brandVenueId={venueId}
       activeSection="team"
       eyebrow="Operación / Equipo"
       title="Usuarios y roles"
       subtitle="Crea usuarios, asigna roles y activa o desactiva accesos por panel."
     >
-      <AdminTeamPanel venueId={venueId} team={team ?? []} />
+      <AdminTeamPanel venueId={activeVenueId} team={team ?? []} />
     </AdminShell>
   );
 }

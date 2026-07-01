@@ -18,21 +18,21 @@ export default async function AdminPage() {
     redirect("/login");
   }
 
-  const { session, venueId, cookieHeader } = context;
+  const { session, venueId, activeVenueId, cookieHeader } = context;
 
   const [overview, menu, areas, tables, kitchen, team] = await Promise.all([
-    getAdminOverview(venueId, { cookie: cookieHeader }).catch(() => null),
-    getAdminMenu(venueId, { cookie: cookieHeader }).catch(() => null),
-    getAdminAreas(venueId, { cookie: cookieHeader }).catch(() => null),
-    getAdminTables(venueId, { cookie: cookieHeader }).catch(() => null),
-    getKitchenBoard(venueId, { cookie: cookieHeader }).catch(() => null),
-    getAdminTeam(session.role === "super_admin" ? undefined : venueId, { cookie: cookieHeader }).catch(() => null)
+    getAdminOverview(activeVenueId, { cookie: cookieHeader }).catch(() => null),
+    getAdminMenu(activeVenueId, { cookie: cookieHeader }).catch(() => null),
+    getAdminAreas(activeVenueId, { cookie: cookieHeader }).catch(() => null),
+    getAdminTables(activeVenueId, { cookie: cookieHeader }).catch(() => null),
+    getKitchenBoard(activeVenueId, { cookie: cookieHeader }).catch(() => null),
+    getAdminTeam(session.role === "super_admin" ? undefined : activeVenueId, { cookie: cookieHeader }).catch(() => null)
   ]);
 
   return (
     <AdminShell
       session={session}
-      restaurantName={getVenueBrand(venueId).name}
+      restaurantName={session.role === "super_admin" ? getVenueBrand(null).name : getVenueBrand(activeVenueId).name}
       brandVenueId={venueId}
       activeSection="overview"
       eyebrow="Overview / Control central"

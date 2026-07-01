@@ -11,20 +11,20 @@ export default async function AdminMenuPage() {
     redirect("/login");
   }
 
-  const { session, venueId, cookieHeader } = context;
-  const menu = await getAdminMenu(venueId, { cookie: cookieHeader }).catch(() => []);
+  const { session, venueId, activeVenueId, cookieHeader } = context;
+  const menu = await getAdminMenu(activeVenueId, { cookie: cookieHeader }).catch(() => []);
 
   return (
     <AdminShell
       session={session}
-      restaurantName={getVenueBrand(venueId).name}
+      restaurantName={session.role === "super_admin" ? getVenueBrand(null).name : getVenueBrand(activeVenueId).name}
       brandVenueId={venueId}
       activeSection="menu"
       eyebrow="Operación / Menú"
       title="Menú y catálogo"
       subtitle="Categorías, platos, media y estados de publicación en una vista dedicada."
     >
-      <AdminMenuPanel venueId={venueId} menu={menu ?? []} currentUserName={session.name} />
+      <AdminMenuPanel venueId={activeVenueId} menu={menu ?? []} currentUserName={session.name} />
     </AdminShell>
   );
 }

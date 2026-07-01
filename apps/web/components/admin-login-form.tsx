@@ -61,7 +61,7 @@ export function AdminLoginForm({ demos }: AdminLoginFormProps) {
           type="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="admin@botana.local"
+          placeholder="admin@menus.local"
           data-bwignore="true"
           data-1p-ignore="true"
           data-lpignore="true"
@@ -73,7 +73,7 @@ export function AdminLoginForm({ demos }: AdminLoginFormProps) {
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          placeholder="BotanaAdmin123!"
+          placeholder="MenusPlatform123!"
           data-bwignore="true"
           data-1p-ignore="true"
           data-lpignore="true"

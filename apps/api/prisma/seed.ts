@@ -119,11 +119,71 @@ async function main() {
     });
   }
 
+  const planCatalog = [
+    {
+      code: "starter",
+      name: "Starter",
+      description: "Plan base para validar un restaurante con menú digital y operación inicial.",
+      price: 2500,
+      currency: "DOP",
+      durationDays: 30,
+      sortOrder: 1
+    },
+    {
+      code: "pro",
+      name: "Pro",
+      description: "Plan operativo para restaurantes con gestión activa de menú, mesas y equipo.",
+      price: 4500,
+      currency: "DOP",
+      durationDays: 30,
+      sortOrder: 2
+    },
+    {
+      code: "enterprise",
+      name: "Enterprise",
+      description: "Plan avanzado para grupos, food parks o necesidades multi-sucursal.",
+      price: 9000,
+      currency: "DOP",
+      durationDays: 30,
+      sortOrder: 3
+    }
+  ];
+
+  const subscriptionPlans = new Map<string, { id: string }>();
+
+  for (const plan of planCatalog) {
+    const subscriptionPlan = await prisma.subscriptionPlan.upsert({
+      where: { code: plan.code },
+      update: {
+        name: plan.name,
+        description: plan.description,
+        price: plan.price,
+        currency: plan.currency,
+        durationDays: plan.durationDays,
+        active: true,
+        sortOrder: plan.sortOrder
+      },
+      create: {
+        code: plan.code,
+        name: plan.name,
+        description: plan.description,
+        price: plan.price,
+        currency: plan.currency,
+        durationDays: plan.durationDays,
+        active: true,
+        sortOrder: plan.sortOrder
+      }
+    });
+    subscriptionPlans.set(plan.code, subscriptionPlan);
+  }
+
+  const starterSubscriptionPlan = subscriptionPlans.get("starter");
   const subscriptionPlan = "starter";
   const subscription = await prisma.subscription.findFirst({
     where: {
       tenantId: tenant.id,
-      plan: subscriptionPlan
+      plan: subscriptionPlan,
+      OR: [{ venueId: restaurant.id }, { venueId: null }]
     }
   });
 
@@ -131,6 +191,8 @@ async function main() {
     await prisma.subscription.update({
       where: { id: subscription.id },
       data: {
+        venueId: restaurant.id,
+        planId: starterSubscriptionPlan?.id,
         status: "active",
         startsAt: new Date(),
         endsAt: null
@@ -140,6 +202,8 @@ async function main() {
     await prisma.subscription.create({
       data: {
         tenantId: tenant.id,
+        venueId: restaurant.id,
+        planId: starterSubscriptionPlan?.id,
         plan: subscriptionPlan,
         status: "active",
         startsAt: new Date()
@@ -516,7 +580,8 @@ async function main() {
   const marYFuegoSubscription = await prisma.subscription.findFirst({
     where: {
       tenantId: marYFuegoTenant.id,
-      plan: subscriptionPlan
+      plan: subscriptionPlan,
+      OR: [{ venueId: marYFuegoRestaurant.id }, { venueId: null }]
     }
   });
 
@@ -524,6 +589,8 @@ async function main() {
     await prisma.subscription.update({
       where: { id: marYFuegoSubscription.id },
       data: {
+        venueId: marYFuegoRestaurant.id,
+        planId: starterSubscriptionPlan?.id,
         status: "active",
         startsAt: new Date(),
         endsAt: null
@@ -533,6 +600,8 @@ async function main() {
     await prisma.subscription.create({
       data: {
         tenantId: marYFuegoTenant.id,
+        venueId: marYFuegoRestaurant.id,
+        planId: starterSubscriptionPlan?.id,
         plan: subscriptionPlan,
         status: "active",
         startsAt: new Date()

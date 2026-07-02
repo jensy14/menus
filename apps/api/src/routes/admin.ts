@@ -311,6 +311,125 @@ function isAdminMemberRole(value: unknown): value is AdminMemberRole {
   return typeof value === "string" && adminMemberRoles.includes(value as AdminMemberRole);
 }
 
+const manualPaymentMethods = ["efectivo", "transferencia", "tarjeta", "otro"] as const;
+
+function normalizePlanCode(value: string) {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function normalizeCurrency(value: unknown, fallback = "DOP") {
+  const currency = toStringValue(value, fallback).toUpperCase();
+  return /^[A-Z]{3}$/.test(currency) ? currency : fallback;
+}
+
+function normalizeManualPaymentMethod(value: unknown) {
+  const method = toStringValue(value).toLowerCase();
+  return manualPaymentMethods.includes(method as (typeof manualPaymentMethods)[number]) ? method : null;
+}
+
+function parseDateValue(value: unknown, fallback?: Date) {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    return fallback ?? null;
+  }
+
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? fallback ?? null : parsed;
+}
+
+function addDays(value: Date, days: number) {
+  const next = new Date(value);
+  next.setDate(next.getDate() + days);
+  return next;
+}
+
+function serializeSubscriptionPlan(plan: {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  price: Prisma.Decimal | number;
+  currency: string;
+  durationDays: number;
+  active: boolean;
+  sortOrder: number;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    id: plan.id,
+    code: plan.code,
+    name: plan.name,
+    description: plan.description,
+    price: toMoney(plan.price),
+    currency: plan.currency,
+    durationDays: plan.durationDays,
+    active: plan.active,
+    sortOrder: plan.sortOrder,
+    createdAt: plan.createdAt.toISOString(),
+    updatedAt: plan.updatedAt.toISOString()
+  };
+}
+
+function serializeManualPayment(payment: {
+  id: string;
+  tenantId: string;
+  venueId: string;
+  subscriptionId: string | null;
+  planId: string;
+  amount: Prisma.Decimal | number;
+  currency: string;
+  durationDays: number;
+  method: string;
+  reference: string | null;
+  notes: string | null;
+  status: string;
+  paidAt: Date;
+  coveredFrom: Date;
+  coveredUntil: Date;
+  confirmedByEmail: string;
+  voidedAt: Date | null;
+  voidedByEmail: string | null;
+  voidReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  tenant?: { name: string } | null;
+  venue?: { name: string } | null;
+  plan?: { name: string; code: string } | null;
+}) {
+  return {
+    id: payment.id,
+    tenantId: payment.tenantId,
+    tenantName: payment.tenant?.name ?? null,
+    venueId: payment.venueId,
+    venueName: payment.venue?.name ?? null,
+    subscriptionId: payment.subscriptionId,
+    planId: payment.planId,
+    planName: payment.plan?.name ?? null,
+    planCode: payment.plan?.code ?? null,
+    amount: toMoney(payment.amount),
+    currency: payment.currency,
+    durationDays: payment.durationDays,
+    method: payment.method,
+    reference: payment.reference,
+    notes: payment.notes,
+    status: payment.status,
+    paidAt: payment.paidAt.toISOString(),
+    coveredFrom: payment.coveredFrom.toISOString(),
+    coveredUntil: payment.coveredUntil.toISOString(),
+    confirmedByEmail: payment.confirmedByEmail,
+    voidedAt: payment.voidedAt?.toISOString() ?? null,
+    voidedByEmail: payment.voidedByEmail,
+    voidReason: payment.voidReason,
+    createdAt: payment.createdAt.toISOString(),
+    updatedAt: payment.updatedAt.toISOString()
+  };
+}
+
 async function requireSuperAdminSession(request: Parameters<typeof requireAdminSession>[0], reply: Parameters<typeof requireAdminSession>[1]) {
   const session = await requireAdminSession(request, reply);
   if (!session) {
@@ -418,7 +537,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       return;
     }
 
-    const [tenants, venues, subscriptions] = await Promise.all([
+    const [tenants, venues, subscriptions, plans, payments] = await Promise.all([
       prisma.tenant.findMany({
         orderBy: [{ createdAt: "asc" }],
         include: {
@@ -449,10 +568,25 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       prisma.subscription.findMany({
         orderBy: [{ createdAt: "desc" }],
         include: {
-          tenant: true
+          tenant: true,
+          venue: true,
+          planDefinition: true
+        }
+      }),
+      prisma.subscriptionPlan.findMany({
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+      }),
+      prisma.manualPayment.findMany({
+        orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
+        include: {
+          tenant: true,
+          venue: true,
+          plan: true
         }
       })
     ]);
+
+    const confirmedPayments = payments.filter((payment) => payment.status === "confirmed");
 
     return {
       success: true,
@@ -462,7 +596,12 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           venuesCount: venues.length,
           restaurantsCount: venues.filter((venue) => venue.kind === "restaurant").length,
           foodparksCount: venues.filter((venue) => venue.kind === "foodpark").length,
-          activeSubscriptionsCount: subscriptions.filter((subscription) => subscription.status === "active").length
+          activeSubscriptionsCount: subscriptions.filter((subscription) => subscription.status === "active").length,
+          activePlansCount: plans.filter((plan) => plan.active).length,
+          confirmedPaymentsCount: confirmedPayments.length,
+          confirmedPaymentsTotal: toMoney(
+            confirmedPayments.reduce((sum, payment) => sum + toNumber(payment.amount), 0)
+          )
         },
         tenants: tenants.map((tenant) => ({
           id: tenant.id,
@@ -494,13 +633,19 @@ export async function registerAdminRoutes(app: FastifyInstance) {
           id: subscription.id,
           tenantId: subscription.tenantId,
           tenantName: subscription.tenant.name,
+          venueId: subscription.venueId,
+          venueName: subscription.venue?.name ?? null,
+          planId: subscription.planId,
+          planName: subscription.planDefinition?.name ?? null,
           plan: subscription.plan,
           status: subscription.status,
-          startsAt: subscription.startsAt,
-          endsAt: subscription.endsAt,
+          startsAt: subscription.startsAt?.toISOString() ?? null,
+          endsAt: subscription.endsAt?.toISOString() ?? null,
           createdAt: subscription.createdAt.toISOString(),
           updatedAt: subscription.updatedAt.toISOString()
-        }))
+        })),
+        plans: plans.map(serializeSubscriptionPlan),
+        payments: payments.map(serializeManualPayment)
       }
     };
   });
@@ -604,6 +749,325 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     };
   });
 
+  app.post("/v1/admin/platform/plans", async (request, reply) => {
+    const session = await requireSuperAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const body = request.body as {
+      code?: string;
+      name?: string;
+      description?: string | null;
+      price?: number | string;
+      currency?: string;
+      durationDays?: number | string;
+      active?: boolean;
+      sortOrder?: number | string;
+    };
+
+    const name = toStringValue(body?.name);
+    const code = normalizePlanCode(toStringValue(body?.code, name));
+    const price = Math.max(0, toNumberValue(body?.price, 0));
+    const durationDays = Math.max(1, Math.round(toNumberValue(body?.durationDays, 30)));
+
+    if (!code || !name) {
+      return reply.code(400).send({ success: false, error: "code and name are required" });
+    }
+
+    const plan = await prisma.subscriptionPlan.create({
+      data: {
+        code,
+        name,
+        description: body?.description === null ? null : toStringValue(body?.description, ""),
+        price: new Prisma.Decimal(price),
+        currency: normalizeCurrency(body?.currency),
+        durationDays,
+        active: body?.active ?? true,
+        sortOrder: Math.max(0, Math.round(toNumberValue(body?.sortOrder, 0)))
+      }
+    });
+
+    return {
+      success: true,
+      data: serializeSubscriptionPlan(plan)
+    };
+  });
+
+  app.patch("/v1/admin/platform/plans/:planId", async (request, reply) => {
+    const session = await requireSuperAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { planId } = request.params as { planId: string };
+    const body = request.body as {
+      code?: string;
+      name?: string;
+      description?: string | null;
+      price?: number | string;
+      currency?: string;
+      durationDays?: number | string;
+      active?: boolean;
+      sortOrder?: number | string;
+    };
+
+    const existing = await prisma.subscriptionPlan.findUnique({ where: { id: planId } });
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Plan not found" });
+    }
+
+    const nextCode = body?.code === undefined ? existing.code : normalizePlanCode(toStringValue(body.code, existing.code));
+    const nextName = body?.name === undefined ? existing.name : toStringValue(body.name, existing.name);
+    const nextDurationDays =
+      body?.durationDays === undefined
+        ? existing.durationDays
+        : Math.max(1, Math.round(toNumberValue(body.durationDays, existing.durationDays)));
+
+    if (!nextCode || !nextName) {
+      return reply.code(400).send({ success: false, error: "code and name are required" });
+    }
+
+    const updated = await prisma.subscriptionPlan.update({
+      where: { id: planId },
+      data: {
+        code: nextCode,
+        name: nextName,
+        description:
+          body?.description === undefined
+            ? existing.description
+            : body.description === null
+              ? null
+              : toStringValue(body.description, ""),
+        price:
+          body?.price === undefined
+            ? existing.price
+            : new Prisma.Decimal(Math.max(0, toNumberValue(body.price, toNumber(existing.price)))),
+        currency: body?.currency === undefined ? existing.currency : normalizeCurrency(body.currency, existing.currency),
+        durationDays: nextDurationDays,
+        active: body?.active === undefined ? existing.active : Boolean(body.active),
+        sortOrder:
+          body?.sortOrder === undefined
+            ? existing.sortOrder
+            : Math.max(0, Math.round(toNumberValue(body.sortOrder, existing.sortOrder)))
+      }
+    });
+
+    return {
+      success: true,
+      data: serializeSubscriptionPlan(updated)
+    };
+  });
+
+  app.post("/v1/admin/platform/payments", async (request, reply) => {
+    const session = await requireSuperAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const body = request.body as {
+      venueId?: string;
+      planId?: string;
+      amount?: number | string;
+      currency?: string;
+      durationDays?: number | string;
+      method?: string;
+      reference?: string | null;
+      notes?: string | null;
+      paidAt?: string | null;
+    };
+
+    const venueId = toStringValue(body?.venueId);
+    const planId = toStringValue(body?.planId);
+    const method = normalizeManualPaymentMethod(body?.method);
+
+    if (!venueId || !planId || !method) {
+      return reply.code(400).send({ success: false, error: "venueId, planId and a valid method are required" });
+    }
+
+    const [venue, plan] = await Promise.all([
+      prisma.venue.findUnique({ where: { id: venueId }, include: { tenant: true } }),
+      prisma.subscriptionPlan.findUnique({ where: { id: planId } })
+    ]);
+
+    if (!venue) {
+      return reply.code(404).send({ success: false, error: "Venue not found" });
+    }
+
+    if (!plan || !plan.active) {
+      return reply.code(404).send({ success: false, error: "Active plan not found" });
+    }
+
+    const paidAt = parseDateValue(body?.paidAt, new Date()) ?? new Date();
+    const amount = Math.max(0, toNumberValue(body?.amount, toNumber(plan.price)));
+    const currency = normalizeCurrency(body?.currency, plan.currency);
+    const durationDays = Math.max(1, Math.round(toNumberValue(body?.durationDays, plan.durationDays)));
+
+    if (amount <= 0) {
+      return reply.code(400).send({ success: false, error: "amount must be greater than zero" });
+    }
+
+    const existingSubscription = await prisma.subscription.findFirst({
+      where: {
+        venueId,
+        status: {
+          in: ["active", "pending"]
+        }
+      },
+      orderBy: [{ endsAt: "desc" }, { createdAt: "desc" }]
+    });
+
+    const coveredFrom =
+      existingSubscription?.endsAt && existingSubscription.endsAt > paidAt ? existingSubscription.endsAt : paidAt;
+    const coveredUntil = addDays(coveredFrom, durationDays);
+
+    const payment = await prisma.$transaction(async (tx) => {
+      const subscription = existingSubscription
+        ? await tx.subscription.update({
+            where: { id: existingSubscription.id },
+            data: {
+              tenantId: venue.tenantId,
+              venueId: venue.id,
+              planId: plan.id,
+              plan: plan.code,
+              status: "active",
+              startsAt: existingSubscription.startsAt ?? coveredFrom,
+              endsAt: coveredUntil
+            }
+          })
+        : await tx.subscription.create({
+            data: {
+              tenantId: venue.tenantId,
+              venueId: venue.id,
+              planId: plan.id,
+              plan: plan.code,
+              status: "active",
+              startsAt: coveredFrom,
+              endsAt: coveredUntil
+            }
+          });
+
+      return tx.manualPayment.create({
+        data: {
+          tenantId: venue.tenantId,
+          venueId: venue.id,
+          subscriptionId: subscription.id,
+          planId: plan.id,
+          amount: new Prisma.Decimal(amount),
+          currency,
+          durationDays,
+          method,
+          reference: body?.reference === null ? null : toStringValue(body?.reference, ""),
+          notes: body?.notes === null ? null : toStringValue(body?.notes, ""),
+          status: "confirmed",
+          paidAt,
+          coveredFrom,
+          coveredUntil,
+          confirmedByEmail: session.email
+        },
+        include: {
+          tenant: true,
+          venue: true,
+          plan: true
+        }
+      });
+    });
+
+    return {
+      success: true,
+      data: serializeManualPayment(payment)
+    };
+  });
+
+  app.post("/v1/admin/platform/payments/:paymentId/void", async (request, reply) => {
+    const session = await requireSuperAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { paymentId } = request.params as { paymentId: string };
+    const body = request.body as { reason?: string | null };
+    const payment = await prisma.manualPayment.findUnique({
+      where: { id: paymentId },
+      include: {
+        tenant: true,
+        venue: true,
+        plan: true
+      }
+    });
+
+    if (!payment) {
+      return reply.code(404).send({ success: false, error: "Payment not found" });
+    }
+
+    if (payment.status === "voided") {
+      return reply.code(400).send({ success: false, error: "Payment already voided" });
+    }
+
+    const voided = await prisma.$transaction(async (tx) => {
+      const updatedPayment = await tx.manualPayment.update({
+        where: { id: paymentId },
+        data: {
+          status: "voided",
+          voidedAt: new Date(),
+          voidedByEmail: session.email,
+          voidReason: body?.reason === null ? null : toStringValue(body?.reason, "Anulado manualmente")
+        },
+        include: {
+          tenant: true,
+          venue: true,
+          plan: true
+        }
+      });
+
+      if (payment.subscriptionId) {
+        const latestConfirmedPayment = await tx.manualPayment.findFirst({
+          where: {
+            venueId: payment.venueId,
+            status: "confirmed",
+            id: {
+              not: payment.id
+            }
+          },
+          orderBy: [{ coveredUntil: "desc" }, { createdAt: "desc" }],
+          include: {
+            plan: true
+          }
+        });
+
+        if (latestConfirmedPayment) {
+          await tx.subscription.update({
+            where: { id: payment.subscriptionId },
+            data: {
+              tenantId: latestConfirmedPayment.tenantId,
+              venueId: latestConfirmedPayment.venueId,
+              planId: latestConfirmedPayment.planId,
+              plan: latestConfirmedPayment.plan.code,
+              status: latestConfirmedPayment.coveredUntil >= new Date() ? "active" : "expired",
+              startsAt: latestConfirmedPayment.coveredFrom,
+              endsAt: latestConfirmedPayment.coveredUntil
+            }
+          });
+        } else {
+          await tx.subscription.update({
+            where: { id: payment.subscriptionId },
+            data: {
+              status: "voided",
+              endsAt: payment.coveredFrom
+            }
+          });
+        }
+      }
+
+      return updatedPayment;
+    });
+
+    return {
+      success: true,
+      data: serializeManualPayment(voided)
+    };
+  });
+
   app.post("/v1/admin/platform/subscriptions", async (request, reply) => {
     const session = await requireSuperAdminSession(request, reply);
     if (!session) {
@@ -612,6 +1076,8 @@ export async function registerAdminRoutes(app: FastifyInstance) {
 
     const body = request.body as {
       tenantId?: string;
+      venueId?: string | null;
+      planId?: string | null;
       plan?: string;
       status?: string;
       startsAt?: string | null;
@@ -619,8 +1085,13 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     };
 
     const tenantId = toStringValue(body?.tenantId);
-    const plan = toStringValue(body?.plan);
+    const planDefinition = body?.planId ? await prisma.subscriptionPlan.findUnique({ where: { id: body.planId } }) : null;
+    const plan = planDefinition?.code ?? toStringValue(body?.plan);
     const status = toStringValue(body?.status, "active");
+
+    if (body?.planId && !planDefinition) {
+      return reply.code(404).send({ success: false, error: "Plan not found" });
+    }
 
     if (!tenantId || !plan) {
       return reply.code(400).send({ success: false, error: "tenantId and plan are required" });
@@ -629,6 +1100,8 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     const subscription = await prisma.subscription.create({
       data: {
         tenantId,
+        venueId: body?.venueId ?? null,
+        planId: planDefinition?.id ?? body?.planId ?? null,
         plan,
         status,
         startsAt: body?.startsAt ? new Date(body.startsAt) : null,
@@ -641,10 +1114,12 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       data: {
         id: subscription.id,
         tenantId: subscription.tenantId,
+        venueId: subscription.venueId,
+        planId: subscription.planId,
         plan: subscription.plan,
         status: subscription.status,
-        startsAt: subscription.startsAt,
-        endsAt: subscription.endsAt,
+        startsAt: subscription.startsAt?.toISOString() ?? null,
+        endsAt: subscription.endsAt?.toISOString() ?? null,
         createdAt: subscription.createdAt.toISOString(),
         updatedAt: subscription.updatedAt.toISOString()
       }
@@ -762,6 +1237,8 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     const { subscriptionId } = request.params as { subscriptionId: string };
     const body = request.body as {
       tenantId?: string;
+      venueId?: string | null;
+      planId?: string | null;
       plan?: string;
       status?: string;
       startsAt?: string | null;
@@ -773,11 +1250,18 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       return reply.code(404).send({ success: false, error: "Subscription not found" });
     }
 
+    const planDefinition = body?.planId ? await prisma.subscriptionPlan.findUnique({ where: { id: body.planId } }) : null;
+    if (body?.planId && !planDefinition) {
+      return reply.code(404).send({ success: false, error: "Plan not found" });
+    }
+
     const updated = await prisma.subscription.update({
       where: { id: subscriptionId },
       data: {
         tenantId: toStringValue(body?.tenantId, existing.tenantId),
-        plan: toStringValue(body?.plan, existing.plan),
+        venueId: body?.venueId === undefined ? existing.venueId : body.venueId,
+        planId: body?.planId === undefined ? existing.planId : planDefinition?.id ?? body.planId,
+        plan: planDefinition?.code ?? toStringValue(body?.plan, existing.plan),
         status: toStringValue(body?.status, existing.status),
         startsAt: body?.startsAt === undefined ? existing.startsAt : body.startsAt ? new Date(body.startsAt) : null,
         endsAt: body?.endsAt === undefined ? existing.endsAt : body.endsAt ? new Date(body.endsAt) : null
@@ -789,10 +1273,12 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       data: {
         id: updated.id,
         tenantId: updated.tenantId,
+        venueId: updated.venueId,
+        planId: updated.planId,
         plan: updated.plan,
         status: updated.status,
-        startsAt: updated.startsAt,
-        endsAt: updated.endsAt,
+        startsAt: updated.startsAt?.toISOString() ?? null,
+        endsAt: updated.endsAt?.toISOString() ?? null,
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString()
       }

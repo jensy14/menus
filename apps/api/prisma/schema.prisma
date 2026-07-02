@@ -45,11 +45,14 @@ model Tenant {
   updatedAt     DateTime      @updatedAt
   venues        Venue[]
   subscriptions Subscription[]
+  manualPayments ManualPayment[]
 }
 
 model Subscription {
   id         String   @id @default(cuid())
   tenantId   String
+  venueId    String?
+  planId     String?
   plan       String
   status     String
   startsAt   DateTime?
@@ -57,6 +60,63 @@ model Subscription {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
   tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  venue      Venue?   @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  planDefinition SubscriptionPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  manualPayments ManualPayment[]
+
+  @@index([tenantId])
+  @@index([venueId])
+  @@index([planId])
+}
+
+model SubscriptionPlan {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  description  String?
+  price        Decimal  @default(0)
+  currency     String   @default("DOP")
+  durationDays Int
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  subscriptions Subscription[]
+  manualPayments ManualPayment[]
+}
+
+model ManualPayment {
+  id               String   @id @default(cuid())
+  tenantId         String
+  venueId          String
+  subscriptionId   String?
+  planId           String
+  amount           Decimal
+  currency         String   @default("DOP")
+  durationDays     Int
+  method           String
+  reference        String?
+  notes            String?
+  status           String   @default("confirmed")
+  paidAt           DateTime
+  coveredFrom      DateTime
+  coveredUntil     DateTime
+  confirmedByEmail String
+  voidedAt         DateTime?
+  voidedByEmail    String?
+  voidReason       String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  venue            Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  subscription     Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  plan             SubscriptionPlan @relation(fields: [planId], references: [id])
+
+  @@index([tenantId])
+  @@index([venueId])
+  @@index([subscriptionId])
+  @@index([planId])
+  @@index([status])
 }
 
 model AdminMember {
@@ -90,6 +150,8 @@ model Venue {
   areas       Area[]
   tables      Table[]
   teamMembers AdminMember[]
+  subscriptions Subscription[]
+  manualPayments ManualPayment[]
   categories  MenuCategory[]
   menuItems   MenuItem[]
   orders      Order[]

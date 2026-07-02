@@ -258,6 +258,9 @@ export type AdminPlatformResponse = {
     restaurantsCount: number;
     foodparksCount: number;
     activeSubscriptionsCount: number;
+    activePlansCount: number;
+    confirmedPaymentsCount: number;
+    confirmedPaymentsTotal: number;
   };
   tenants: Array<{
     id: string;
@@ -289,10 +292,54 @@ export type AdminPlatformResponse = {
     id: string;
     tenantId: string;
     tenantName: string;
+    venueId: string | null;
+    venueName: string | null;
+    planId: string | null;
+    planName: string | null;
     plan: string;
     status: string;
     startsAt: string | null;
     endsAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+  plans: Array<{
+    id: string;
+    code: string;
+    name: string;
+    description: string | null;
+    price: number;
+    currency: string;
+    durationDays: number;
+    active: boolean;
+    sortOrder: number;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+  payments: Array<{
+    id: string;
+    tenantId: string;
+    tenantName: string | null;
+    venueId: string;
+    venueName: string | null;
+    subscriptionId: string | null;
+    planId: string;
+    planName: string | null;
+    planCode: string | null;
+    amount: number;
+    currency: string;
+    durationDays: number;
+    method: string;
+    reference: string | null;
+    notes: string | null;
+    status: string;
+    paidAt: string;
+    coveredFrom: string;
+    coveredUntil: string;
+    confirmedByEmail: string;
+    voidedAt: string | null;
+    voidedByEmail: string | null;
+    voidReason: string | null;
     createdAt: string;
     updatedAt: string;
   }>;
@@ -707,10 +754,18 @@ export async function createAdminVenue(
 }
 
 export async function createAdminSubscription(
-  body: { tenantId: string; plan: string; status?: string; startsAt?: string | null; endsAt?: string | null },
+  body: {
+    tenantId: string;
+    venueId?: string | null;
+    planId?: string | null;
+    plan: string;
+    status?: string;
+    startsAt?: string | null;
+    endsAt?: string | null;
+  },
   headers?: HeadersInit
 ) {
-  return request<{ id: string; tenantId: string; plan: string; status: string }>(
+  return request<{ id: string; tenantId: string; venueId: string | null; planId: string | null; plan: string; status: string }>(
     "/v1/admin/platform/subscriptions",
     {
       method: "POST",
@@ -722,13 +777,103 @@ export async function createAdminSubscription(
 
 export async function updateAdminSubscription(
   subscriptionId: string,
-  body: { tenantId?: string; plan?: string; status?: string; startsAt?: string | null; endsAt?: string | null },
+  body: {
+    tenantId?: string;
+    venueId?: string | null;
+    planId?: string | null;
+    plan?: string;
+    status?: string;
+    startsAt?: string | null;
+    endsAt?: string | null;
+  },
   headers?: HeadersInit
 ) {
-  return request<{ id: string; tenantId: string; plan: string; status: string }>(
+  return request<{ id: string; tenantId: string; venueId: string | null; planId: string | null; plan: string; status: string }>(
     `/v1/admin/platform/subscriptions/${encodeURIComponent(subscriptionId)}`,
     {
       method: "PATCH",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function createAdminSubscriptionPlan(
+  body: {
+    code?: string;
+    name: string;
+    description?: string | null;
+    price: number;
+    currency?: string;
+    durationDays: number;
+    active?: boolean;
+    sortOrder?: number;
+  },
+  headers?: HeadersInit
+) {
+  return request<AdminPlatformResponse["plans"][number]>(
+    "/v1/admin/platform/plans",
+    {
+      method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function updateAdminSubscriptionPlan(
+  planId: string,
+  body: Partial<{
+    code: string;
+    name: string;
+    description: string | null;
+    price: number;
+    currency: string;
+    durationDays: number;
+    active: boolean;
+    sortOrder: number;
+  }>,
+  headers?: HeadersInit
+) {
+  return request<AdminPlatformResponse["plans"][number]>(
+    `/v1/admin/platform/plans/${encodeURIComponent(planId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function createAdminManualPayment(
+  body: {
+    venueId: string;
+    planId: string;
+    amount?: number;
+    currency?: string;
+    durationDays?: number;
+    method: string;
+    reference?: string | null;
+    notes?: string | null;
+    paidAt?: string | null;
+  },
+  headers?: HeadersInit
+) {
+  return request<AdminPlatformResponse["payments"][number]>(
+    "/v1/admin/platform/payments",
+    {
+      method: "POST",
+      body: JSON.stringify(body)
+    },
+    headers
+  );
+}
+
+export async function voidAdminManualPayment(paymentId: string, body: { reason?: string | null }, headers?: HeadersInit) {
+  return request<AdminPlatformResponse["payments"][number]>(
+    `/v1/admin/platform/payments/${encodeURIComponent(paymentId)}/void`,
+    {
+      method: "POST",
       body: JSON.stringify(body)
     },
     headers

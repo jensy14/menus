@@ -3367,6 +3367,20 @@ h1 {
   gap: 12px;
 }
 
+.admin-toggle-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.admin-toggle-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: #2563eb;
+}
+
 .admin-input,
 .admin-select,
 .admin-textarea {

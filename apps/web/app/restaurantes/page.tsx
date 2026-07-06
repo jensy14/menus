@@ -70,19 +70,15 @@ export default async function RestaurantsPage({ searchParams }: PageProps) {
                 <p className="restaurant-directory-card-city">{venue.city ?? "Ciudad no definida"}</p>
 
                 <div className="restaurant-directory-card-actions">
-                  <Link
-                    className={`menu-service-button restaurant-directory-button${venue.menuCode ? "" : " is-disabled"}`}
-                    href={venue.menuCode ? `/menu/${venue.menuCode}` : "#"}
-                    aria-disabled={!venue.menuCode}
-                    tabIndex={venue.menuCode ? 0 : -1}
-                    onClick={(event) => {
-                      if (!venue.menuCode) {
-                        event.preventDefault();
-                      }
-                    }}
-                  >
-                    <span>{venue.menuCode ? "Abrir menú" : "Sin QR disponible"}</span>
-                  </Link>
+                  {venue.menuCode ? (
+                    <Link className="menu-service-button restaurant-directory-button" href={`/menu/${venue.menuCode}`}>
+                      <span>Abrir menú</span>
+                    </Link>
+                  ) : (
+                    <span className="menu-service-button restaurant-directory-button is-disabled" aria-disabled="true">
+                      <span>Sin QR disponible</span>
+                    </span>
+                  )}
                 </div>
               </div>
             </article>

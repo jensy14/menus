@@ -7,6 +7,7 @@ import { prisma } from "../lib/prisma.js";
 import { requireAdminSession, resolveVenueScope } from "../lib/admin-auth.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { toMoney, toNumber } from "../lib/serialize.js";
+import QRCode from "qrcode";
 
 const orderStatusOrder = {
   submitted: 0,
@@ -2398,4 +2399,148 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       }
     };
   });
+
+  // ─── Media de platos ────────────────────────────────────────────────────────
+
+  app.post("/v1/admin/menu/items/:itemId/media", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { itemId } = request.params as { itemId: string };
+
+    const existing = await prisma.menuItem.findUnique({ where: { id: itemId } });
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Menu item not found" });
+    }
+
+    const venueId = resolveVenueScope(session, existing.venueId);
+    if (venueId !== existing.venueId) {
+      return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    const data = await request.file();
+    if (!data) {
+      return reply.code(400).send({ success: false, error: "No file received" });
+    }
+
+    const allowedMimeTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
+    if (!allowedMimeTypes.includes(data.mimetype)) {
+      return reply.code(400).send({
+        success: false,
+        error: "Solo se aceptan imágenes (jpeg, png, webp, gif, avif)"
+      });
+    }
+
+    const ext = data.mimetype.split("/")[1] ?? "jpg";
+    const filename = `${crypto.randomUUID()}.${ext}`;
+    const uploadPath = `${process.cwd()}/uploads/items/${filename}`;
+
+    const { createWriteStream } = await import("node:fs");
+    await new Promise<void>((resolve, reject) => {
+      const stream = createWriteStream(uploadPath);
+      data.file.pipe(stream);
+      stream.on("finish", resolve);
+      stream.on("error", reject);
+    });
+
+    const currentCount = await prisma.menuItemMedia.count({ where: { menuItemId: itemId } });
+
+    const media = await prisma.menuItemMedia.create({
+      data: {
+        menuItemId: itemId,
+        type: "image",
+        src: `/uploads/items/${filename}`,
+        alt: data.filename ?? "",
+        order: currentCount
+      }
+    });
+
+    return {
+      success: true,
+      data: {
+        id: media.id,
+        menuItemId: media.menuItemId,
+        type: media.type,
+        src: media.src,
+        alt: media.alt,
+        order: media.order
+      }
+    };
+  });
+
+  app.delete("/v1/admin/menu/items/:itemId/media/:mediaId", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { itemId, mediaId } = request.params as { itemId: string; mediaId: string };
+
+    const media = await prisma.menuItemMedia.findUnique({ where: { id: mediaId } });
+    if (!media || media.menuItemId !== itemId) {
+      return reply.code(404).send({ success: false, error: "Media not found" });
+    }
+
+    const item = await prisma.menuItem.findUnique({ where: { id: itemId } });
+    if (!item) {
+      return reply.code(404).send({ success: false, error: "Menu item not found" });
+    }
+
+    const venueId = resolveVenueScope(session, item.venueId);
+    if (venueId !== item.venueId) {
+      return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    await prisma.menuItemMedia.delete({ where: { id: mediaId } });
+
+    // Borrar el archivo del disco si es local
+    if (media.src.startsWith("/uploads/")) {
+      const { unlink } = await import("node:fs/promises");
+      const filePath = `${process.cwd()}${media.src}`;
+      await unlink(filePath).catch(() => {
+        // Si ya no existe el archivo, no es un error crítico
+      });
+    }
+
+    return {
+      success: true,
+      data: { id: mediaId }
+    };
+  });
+
+  // ─── Generación de QR por código de mesa ────────────────────────────────────
+
+  app.get("/v1/admin/qr/:code", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { code } = request.params as { code: string };
+
+    // Construir la URL pública que el QR va a contener
+    const baseUrl =
+      process.env.NEXT_PUBLIC_SITE_URL ??
+      process.env.VERCEL_URL ??
+      "http://localhost:3000";
+
+    const menuUrl = `${baseUrl}/menu/${encodeURIComponent(code)}`;
+
+    const svg = await QRCode.toString(menuUrl, {
+      type: "svg",
+      margin: 2,
+      color: {
+        dark: "#1a1a2e",
+        light: "#ffffff"
+      }
+    });
+
+    return reply
+      .header("Content-Type", "image/svg+xml")
+      .header("Cache-Control", "public, max-age=3600")
+      .send(svg);
+  });
 }
+

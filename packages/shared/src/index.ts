@@ -12,15 +12,7 @@ export interface MenuItem {
   id: string;
   name: string;
   description: string;
-  descriptionLong: string;
-  ingredients: string[];
-  allergens: string[];
-  calories: number | null;
   price: number;
-  offerPrice: number | null;
-  offerLabel: string | null;
-  featured: boolean;
-  sortOrder: number;
   likes: number;
   etaMinutes: number;
   media: Array<{
@@ -37,12 +29,3 @@ export interface Venue {
   city: string;
 }
 
-export {
-  botanaBrand,
-  botanaCategoryVisuals,
-  botanaItemVisuals,
-  getBotanaCategoryVisual,
-  getBotanaItemVisual
-} from "./botana";
-export { marYFuegoCategories, marYFuegoMenuItems, marYFuegoVenue } from "./mar-y-fuego";
-export { getVenueBrand } from "./venue-brand";

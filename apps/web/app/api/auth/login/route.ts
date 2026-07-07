@@ -1,34 +1,62 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  findDemoAdminAccount,
+  createAdminSession,
+  adminAuthCookieName
+} from "@menus/shared/admin-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function getBackendBaseUrl() {
-  return (
-    process.env.BACKEND_API_URL ??
-    (process.env.NODE_ENV === "production" ? "http://5.161.245.224:4000" : "http://localhost:4000")
-  ).replace(/\/+$/, "");
-}
-
 export async function POST(request: NextRequest) {
-  const response = await fetch(`${getBackendBaseUrl()}/v1/auth/login`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: await request.text(),
-    cache: "no-store"
-  });
+  let body: { email?: string; password?: string } | null = null;
 
-  const payload = await response.json().catch(() => null);
-  const nextResponse = NextResponse.json(payload ?? { success: false, error: "No se pudo iniciar sesión" }, {
-    status: response.status
-  });
-
-  const setCookie = response.headers.get("set-cookie");
-  if (setCookie) {
-    nextResponse.headers.set("set-cookie", setCookie);
+  try {
+    body = (await request.json()) as { email?: string; password?: string };
+  } catch {
+    return NextResponse.json(
+      { success: false, error: "Cuerpo de solicitud inválido" },
+      { status: 400 }
+    );
   }
 
-  return nextResponse;
+  const email = typeof body?.email === "string" ? body.email.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+
+  if (!email || !password) {
+    return NextResponse.json(
+      { success: false, error: "Email y contraseña son requeridos" },
+      { status: 400 }
+    );
+  }
+
+  const account = findDemoAdminAccount(email, password);
+
+  if (!account) {
+    return NextResponse.json(
+      { success: false, error: "Credenciales incorrectas" },
+      { status: 401 }
+    );
+  }
+
+  const token = createAdminSession(account);
+  const response = NextResponse.json(
+    { success: true, role: account.role },
+    { status: 200 }
+  );
+
+  const isHttps = request.nextUrl.protocol === "https:";
+  const isProduction = process.env.NODE_ENV === "production";
+
+  response.cookies.set({
+    name: adminAuthCookieName,
+    value: token,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isProduction && isHttps,
+    path: "/",
+    maxAge: 60 * 60 * 12
+  });
+
+  return response;
 }

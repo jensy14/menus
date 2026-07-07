@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getBotanaItemVisual } from "@menus/shared";
 import {
   getKitchenBoard,
   updateOrderStatus,
@@ -166,7 +165,7 @@ export function KitchenBoard({ venueId, initialBoard }: KitchenBoardProps) {
       ...order,
       items: order.items.map((item) => ({
         ...item,
-        name: getBotanaItemVisual(item.name).name
+        name: item.name
       }))
     }))
   };

@@ -2,8 +2,8 @@ import "./globals.css";
 import type { ReactNode } from "react";
 
 export const metadata = {
-  title: "Menus SaaS",
-  description: "Menús interactivos, pedidos sociales y panel administrativo para restaurantes"
+  title: "Menus",
+  description: "Pedidos desde la mesa y gestión de restaurantes"
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

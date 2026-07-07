@@ -17,3 +17,4 @@ apps/api/.prisma
 apps/api/src/generated
 apps/api/uploads
 docker-data
+apps/api/uploads

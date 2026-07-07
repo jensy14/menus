@@ -947,3 +947,44 @@ export async function updateWaiterRequestStatus(
     }
   );
 }
+
+export type MediaResponse = {
+  id: string;
+  menuItemId: string;
+  type: string;
+  src: string;
+  alt: string;
+  order: number;
+};
+
+export async function uploadAdminMenuItemMedia(itemId: string, file: File): Promise<MediaResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${API_BASE_URL}/v1/admin/menu/items/${encodeURIComponent(itemId)}/media`, {
+    method: "POST",
+    body: formData,
+    // No se incluye Content-Type: el browser lo agrega automáticamente con el boundary correcto
+    cache: "no-store"
+  });
+
+  const payload = (await response.json().catch(() => null)) as
+    | ApiEnvelope<MediaResponse>
+    | { success: false; error?: string }
+    | null;
+
+  if (!response.ok || !payload || payload.success !== true) {
+    throw new Error(
+      payload && "error" in payload ? payload.error ?? "Error al subir la imagen" : "Error al subir la imagen"
+    );
+  }
+
+  return payload.data;
+}
+
+export async function deleteAdminMenuItemMedia(itemId: string, mediaId: string) {
+  return request<{ id: string }>(
+    `/v1/admin/menu/items/${encodeURIComponent(itemId)}/media/${encodeURIComponent(mediaId)}`,
+    { method: "DELETE" }
+  );
+}

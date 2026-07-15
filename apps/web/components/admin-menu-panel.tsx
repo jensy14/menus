@@ -19,11 +19,11 @@ type AdminMenuPanelProps = {
 const pageSizes = [10, 25, 50, 100];
 
 function formatMoney(value: number) {
-  return new Intl.NumberFormat("es-DO", {
-    style: "currency",
-    currency: "USD",
+  const num = new Intl.NumberFormat("es-DO", {
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2
   }).format(value);
+  return `$ ${num}`;
 }
 
 function formatDateTime(value: string | null | undefined) {
@@ -217,6 +217,8 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
   const [categoryEditing, setCategoryEditing] = useState(false);
   const [categoryDraft, setCategoryDraft] = useState<CategoryDraft>(createCategoryDraft(categories[0]));
   const [mediaPreview, setMediaPreview] = useState<null | MenuItemDraft["media"][number]>(null);
+  const [mediaPendingDelete, setMediaPendingDelete] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
   const mediaInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -559,149 +561,138 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
     <div className="admin-content">
       {toast ? <div className="admin-toast console-toast">{toast}</div> : null}
       <section className="admin-section">
-        <div className="admin-section-head admin-section-head-compact">
+        <div className="admin-section-head admin-section-head-compact" style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "center", width: "100%", paddingBottom: "8px" }}>
           <div>
             <p className="admin-section-kicker">Menú</p>
-            <h2>Categorías y platos</h2>
-            <p className="admin-paragraph">Listado profesional con búsqueda, filtros, navegación por fila y detalle editable.</p>
+            <h2 style={{ margin: 0 }}>Categorías y platos</h2>
           </div>
-
-          <div className="admin-tab-switcher">
-            <button
-              className={`admin-button ${activeTab === "items" ? "admin-button-primary" : "admin-button-secondary"}`}
-              type="button"
-              onClick={() => {
-                setActiveTab("items");
-                setItemDialogOpen(false);
-                setCategoryDialogOpen(false);
-              }}
-            >
-              Platos
-            </button>
-            <button
-              className={`admin-button ${activeTab === "categories" ? "admin-button-primary" : "admin-button-secondary"}`}
-              type="button"
-              onClick={() => {
-                setActiveTab("categories");
-                setItemDialogOpen(false);
-                setCategoryDialogOpen(false);
-              }}
-            >
-              Categorías
-            </button>
-          </div>
-
-          <button
-            className="admin-fab"
-            type="button"
-            onClick={() => {
-              if (activeTab === "items") {
-                setItemMode("create");
-                setItemDraft(createItemDraft(undefined, categories[0]?.id));
-                setSelectedItemId(null);
-                setItemEditing(true);
-                setItemDialogOpen(true);
-                setCategoryDialogOpen(false);
-              } else {
-                setCategoryMode("create");
-                setCategoryDraft(createCategoryDraft(undefined));
-                setSelectedCategoryId(null);
-                setCategoryEditing(true);
-                setCategoryDialogOpen(true);
-                setItemDialogOpen(false);
-              }
-            }}
-          >
-            <span>+</span>
-            {activeTab === "items" ? "Nuevo plato" : "Nueva categoría"}
-          </button>
         </div>
 
-        <div className="admin-summary-grid admin-summary-grid-tight">
-          <article className="admin-summary-card">
-            <span>Categorías</span>
-            <strong>{summary.categories}</strong>
-          </article>
-          <article className="admin-summary-card">
-            <span>Platos</span>
-            <strong>{summary.items}</strong>
-          </article>
-          <article className="admin-summary-card">
-            <span>Likes</span>
-            <strong>{summary.likes}</strong>
-          </article>
-          <article className="admin-summary-card">
-            <span>Activos</span>
-            <strong>{summary.activeItems}</strong>
-          </article>
-        </div>
+
       </section>
 
       <section className="admin-crud-grid admin-crud-grid-single">
         {activeTab === "items" ? (
           <>
             <article className="admin-crud-card">
-              <div className="admin-crud-toolbar">
-                <label className="admin-crud-search">
-                  <span>Buscar</span>
-                  <input
-                    className="admin-input"
-                    value={itemSearch}
-                    onChange={(event) => {
-                      setItemSearch(event.target.value);
-                      setItemPage(1);
-                    }}
-                    placeholder="Buscar por nombre o descripción"
-                  />
-                </label>
+              <div className="admin-crud-toolbar-wrapper">
+                <div className="admin-crud-search-row">
+                  <div className="search-input-wrapper">
+                    {/* Buscador intuitivo con lupa */}
+                    <div className="search-box">
+                      <svg className="search-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                      </svg>
+                      <input
+                        className="admin-input search-input-with-icon"
+                        value={itemSearch}
+                        onChange={(event) => {
+                          setItemSearch(event.target.value);
+                          setItemPage(1);
+                        }}
+                        placeholder="Buscar por nombre o descripción..."
+                      />
+                    </div>
 
-                <label className="admin-crud-filter">
-                  <span>Categoría</span>
-                  <select
-                    className="admin-select"
-                    value={itemCategoryFilter}
-                    onChange={(event) => {
-                      setItemCategoryFilter(event.target.value);
-                      setItemPage(1);
-                    }}
-                  >
-                    <option value="all">Todas</option>
-                    {categories.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    {/* Botón de Filtros (sliders) */}
+                    <button
+                      type="button"
+                      className={`admin-filter-toggle-btn-icon ${showFilters ? "active" : ""}`}
+                      onClick={() => setShowFilters(!showFilters)}
+                      aria-label="Filtrar platos"
+                      title="Filtros"
+                    >
+                      <svg className="filter-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                      </svg>
+                    </button>
 
-                <label className="admin-crud-filter">
-                  <span>Estado</span>
-                  <select
-                    className="admin-select"
-                    value={itemStatusFilter}
-                    onChange={(event) => {
-                      setItemStatusFilter(event.target.value as typeof itemStatusFilter);
-                      setItemPage(1);
-                    }}
-                  >
-                    <option value="all">Todos</option>
-                    <option value="active">Activos</option>
-                    <option value="inactive">Inactivos</option>
-                  </select>
-                </label>
+                    {/* Botón + circular al lado del botón de filtros */}
+                    <button
+                      className="admin-fab-circular"
+                      type="button"
+                      onClick={() => {
+                        setItemMode("create");
+                        setItemDraft(createItemDraft(undefined, categories[0]?.id));
+                        setSelectedItemId(null);
+                        setItemEditing(true);
+                        setItemDialogOpen(true);
+                        setCategoryDialogOpen(false);
+                      }}
+                      aria-label="Nuevo plato"
+                      title="Nuevo plato"
+                    >
+                      <span>+</span>
+                    </button>
+                  </div>
+                </div>
+
+                {showFilters && (
+                  <div className="admin-crud-filters-expanded">
+                    {/* Selector de Vista (Platos / Categorías) */}
+                    <label className="admin-crud-filter">
+                      <span>Ver listado de</span>
+                      <select
+                        className="admin-select"
+                        value={activeTab}
+                        onChange={(event) => {
+                          const tab = event.target.value as "items" | "categories";
+                          setActiveTab(tab);
+                          setItemDialogOpen(false);
+                          setCategoryDialogOpen(false);
+                        }}
+                      >
+                        <option value="items">Platos</option>
+                        <option value="categories">Categorías</option>
+                      </select>
+                    </label>
+
+                    <label className="admin-crud-filter">
+                      <span>Categoría</span>
+                      <select
+                        className="admin-select"
+                        value={itemCategoryFilter}
+                        onChange={(event) => {
+                          setItemCategoryFilter(event.target.value);
+                          setItemPage(1);
+                        }}
+                      >
+                        <option value="all">Todas</option>
+                        {categories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="admin-crud-filter">
+                      <span>Estado</span>
+                      <select
+                        className="admin-select"
+                        value={itemStatusFilter}
+                        onChange={(event) => {
+                          setItemStatusFilter(event.target.value as typeof itemStatusFilter);
+                          setItemPage(1);
+                        }}
+                      >
+                        <option value="all">Todos</option>
+                        <option value="active">Activos</option>
+                        <option value="inactive">Inactivos</option>
+                      </select>
+                    </label>
+                  </div>
+                )}
               </div>
 
               <div className="admin-table-wrap">
-                <table className="admin-table">
+                <table className="admin-table desktop-only-table">
                   <thead>
                     <tr>
                       <th>Plato</th>
                       <th>Categoría</th>
                       <th>Precio</th>
-                      <th>Oferta</th>
                       <th>Likes</th>
-                      <th>Pedidos</th>
-                      <th>Orden</th>
                       <th>Destacado</th>
                       <th>Estado</th>
                       <th />
@@ -710,7 +701,7 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                   <tbody>
                     {pagedItems.length === 0 ? (
                       <tr>
-                        <td colSpan={10} className="admin-empty-inline">
+                        <td colSpan={8} className="admin-empty-inline">
                           No hay platos con esos filtros.
                         </td>
                       </tr>
@@ -743,19 +734,16 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                         >
                           <td>
                             <strong>{item.name}</strong>
-                            <p>{item.description}</p>
                           </td>
                           <td>{item.categoryName}</td>
                           <td>{formatMoney(item.price)}</td>
-                          <td>{item.offerPrice ? `${formatMoney(item.offerPrice)} · ${item.offerLabel ?? "Oferta"}` : "—"}</td>
                           <td>{item.likes}</td>
-                          <td>{item.ordersCount}</td>
-                          <td>{item.sortOrder}</td>
                           <td>{item.featured ? "Sí" : "No"}</td>
                           <td>
-                            <span className={`admin-status-chip ${item.active ? "is-success" : "is-muted"}`}>
-                              {item.active ? "Activo" : "Inactivo"}
-                            </span>
+                            <span
+                              className={`admin-status-dot ${item.active ? "is-active" : "is-inactive"}`}
+                              title={item.active ? "Activo" : "Inactivo"}
+                            />
                           </td>
                           <td className="admin-row-arrow">›</td>
                         </tr>
@@ -763,6 +751,69 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                     )}
                   </tbody>
                 </table>
+
+                {/* ── Vista responsiva móvil (Listado de Tarjetas para Platos) ── */}
+                <div className="admin-menu-mobile-list mobile-only-list">
+                  {pagedItems.length === 0 ? (
+                    <div className="admin-empty-inline">
+                      No hay platos con esos filtros.
+                    </div>
+                  ) : (
+                    pagedItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className={`admin-mobile-card ${item.id === selectedItem?.id ? "is-selected" : ""}`}
+                        role="button"
+                        onClick={() => {
+                          setActiveTab("items");
+                          setItemMode("list");
+                          setSelectedItemId(item.id);
+                          setItemDraft(createItemDraft(item, item.categoryId));
+                          setItemEditing(true);
+                          setItemDialogOpen(true);
+                        }}
+                      >
+                        <div className="mobile-card-row-content">
+                          <div className="mobile-card-main-info">
+                            <div className="mobile-card-name-line">
+                              <strong className="mobile-card-name">{item.name}</strong>
+                              <span
+                                className={`admin-status-dot ${item.active ? "is-active" : "is-inactive"}`}
+                                title={item.active ? "Activo" : "Inactivo"}
+                              />
+                            </div>
+                            <div className="mobile-card-sub-line">
+                              <span className="mobile-card-category">{item.categoryName}</span>
+                              <span className="mobile-card-divider">•</span>
+                              <span className="mobile-card-price-compact">{formatMoney(item.price)}</span>
+                              <span className="mobile-card-divider">•</span>
+                              <span className="mobile-card-likes-compact">
+                                <svg className="likes-icon-inline" fill="currentColor" viewBox="0 0 24 24" style={{ width: "11px", height: "11px", color: "#64748b" }}>
+                                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                                </svg>
+                                {item.likes} likes
+                              </span>
+                              {item.featured ? (
+                                <>
+                                  <span className="mobile-card-divider">•</span>
+                                  <span className="mobile-card-featured-compact">
+                                    <svg className="featured-icon-inline" fill="currentColor" viewBox="0 0 24 24" style={{ width: "11px", height: "11px", color: "#eab308" }}>
+                                      <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
+                                    </svg>
+                                    Destacado
+                                  </span>
+                                </>
+                              ) : null}
+                            </div>
+                          </div>
+                          <span className="mobile-card-arrow-container">
+                            <span className="mobile-card-arrow">›</span>
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
 
               <div className="admin-table-footer">
@@ -821,89 +872,31 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                   className="admin-modal"
                   role="dialog"
                   aria-modal="true"
-                  aria-labelledby="menu-item-modal-title"
-                  onClick={(event) => event.stopPropagation()}
+                                onClick={(event) => event.stopPropagation()}
                 >
                   <div className="admin-card-head">
                     <div>
-                      <p className="admin-section-kicker">{itemMode === "create" ? "Nuevo plato" : "Detalle"}</p>
                       <h3 id="menu-item-modal-title">
-                        {itemMode === "create" ? "Crear plato" : selectedItem?.name ?? "Selecciona un plato"}
+                        {itemMode === "create" ? "Crear plato" : "Editar plato"}
                       </h3>
-                      <p className="admin-paragraph">Las acciones viven aquí, no en la tabla.</p>
                     </div>
                     <div className="admin-detail-actions">
                       <button
-                        className="admin-button admin-button-secondary"
+                        className="admin-button-close-round"
                         type="button"
                         onClick={() => {
                           setItemDialogOpen(false);
                           setItemEditing(false);
                         }}
+                        aria-label="Cerrar"
                       >
-                        Cerrar
+                        ✕
                       </button>
                     </div>
                   </div>
 
                   {selectedItem || itemMode === "create" ? (
-                <>
-                  <div className="admin-detail-hero">
-                    <div className="admin-avatar admin-avatar-large">{getInitials(itemDraft.name || selectedItem?.name || "P")}</div>
-                      <div>
-                        <strong>{itemDraft.name || selectedItem?.name || "Nuevo plato"}</strong>
-                        <p>{itemDraft.categoryId ? categories.find((category) => category.id === itemDraft.categoryId)?.name : "Sin categoría"}</p>
-                        <p>{selectedItem ? `Creado ${formatDateTime(itemCreatedAt)}` : "Borrador nuevo"}</p>
-                      </div>
-                    <div className="admin-detail-actions">
-                      {!itemEditing ? (
-                        <>
-                          <button className="admin-button admin-button-secondary" type="button" onClick={() => setItemEditing(true)}>
-                            Guardar
-                          </button>
-                          <button
-                            className="admin-button admin-button-danger-icon"
-                            type="button"
-                            aria-label={selectedItem?.active ? "Anular" : "Activar"}
-                            title={selectedItem?.active ? "Anular" : "Activar"}
-                            onClick={() => {
-                              setItemDraft((current) => ({ ...current, active: !selectedItem?.active }));
-                              setItemEditing(true);
-                            }}
-                          >
-                            <span aria-hidden="true">🗑</span>
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            className="admin-button admin-button-secondary"
-                            type="button"
-                            onClick={() => {
-                              if (itemMode === "create") {
-                                setItemDraft(createItemDraft(undefined, categories[0]?.id));
-                              } else if (selectedItem) {
-                                setItemDraft(createItemDraft(selectedItem, selectedItem.categoryId));
-                                setItemEditing(false);
-                              }
-                            }}
-                          >
-                            Cancelar
-                          </button>
-                          <button
-                            className="admin-button admin-button-primary"
-                            type="button"
-                            onClick={() => void saveItem()}
-                            disabled={saving === "create-item" || saving?.startsWith("update-item-")}
-                          >
-                            {isPending || saving === "create-item" || saving?.startsWith("update-item-")
-                              ? "Guardando..."
-                              : "Guardar cambios"}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
+                    <>
 
                   <div className="admin-detail-grid">
                     <section className="admin-detail-section">
@@ -939,28 +932,6 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                             </option>
                           ))}
                         </select>
-                      </label>
-
-                      <label className="admin-field">
-                        <span>Descripción corta</span>
-                        <textarea
-                          className="admin-textarea"
-                          rows={5}
-                          value={itemDraft.description}
-                          onChange={(event) => setItemDraft((current) => ({ ...current, description: event.target.value }))}
-                          disabled={!itemEditing}
-                        />
-                      </label>
-
-                      <label className="admin-field">
-                        <span>Descripción larga</span>
-                        <textarea
-                          className="admin-textarea"
-                          rows={5}
-                          value={itemDraft.descriptionLong}
-                          onChange={(event) => setItemDraft((current) => ({ ...current, descriptionLong: event.target.value }))}
-                          disabled={!itemEditing}
-                        />
                       </label>
                     </section>
 
@@ -999,7 +970,7 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                         </label>
 
                         <label className="admin-field">
-                          <span>ETA min</span>
+                          <span>Tiempo estimado (min)</span>
                           <input
                             className="admin-input"
                             type="number"
@@ -1032,32 +1003,18 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                         />
                       </label>
 
-                      <div className="admin-field-grid">
-                        <label className="admin-field">
-                          <span>Destacado</span>
-                          <select
-                            className="admin-select"
-                            value={itemDraft.featured ? "yes" : "no"}
-                            onChange={(event) => setItemDraft((current) => ({ ...current, featured: event.target.value === "yes" }))}
-                            disabled={!itemEditing}
-                          >
-                            <option value="no">No</option>
-                            <option value="yes">Sí</option>
-                          </select>
-                        </label>
-
-                        <label className="admin-field">
-                          <span>Calorías</span>
-                          <input
-                            className="admin-input"
-                            type="number"
-                            value={itemDraft.calories}
-                            onChange={(event) => setItemDraft((current) => ({ ...current, calories: event.target.value }))}
-                            disabled={!itemEditing}
-                            placeholder="Opcional"
-                          />
-                        </label>
-                      </div>
+                      <label className="admin-field">
+                        <span>Destacado</span>
+                        <select
+                          className="admin-select"
+                          value={itemDraft.featured ? "yes" : "no"}
+                          onChange={(event) => setItemDraft((current) => ({ ...current, featured: event.target.value === "yes" }))}
+                          disabled={!itemEditing}
+                        >
+                          <option value="no">No</option>
+                          <option value="yes">Sí</option>
+                        </select>
+                      </label>
 
                       <label className="admin-field">
                         <span>Ingredientes</span>
@@ -1068,18 +1025,6 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                           onChange={(event) => setItemDraft((current) => ({ ...current, ingredients: event.target.value }))}
                           disabled={!itemEditing}
                           placeholder="Queso, harina, pollo..."
-                        />
-                      </label>
-
-                      <label className="admin-field">
-                        <span>Alérgenos</span>
-                        <textarea
-                          className="admin-textarea"
-                          rows={3}
-                          value={itemDraft.allergens}
-                          onChange={(event) => setItemDraft((current) => ({ ...current, allergens: event.target.value }))}
-                          disabled={!itemEditing}
-                          placeholder="Gluten, lácteos..."
                         />
                       </label>
 
@@ -1111,15 +1056,12 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                         <button
                           type="button"
                           className="admin-media-card admin-media-card-compact admin-media-card-add"
-                          aria-label="Agregar fotos o video"
-                          title="Agregar fotos o video"
+                          aria-label="Subir multimedia"
+                          title="Subir multimedia"
                           onClick={() => mediaInputRef.current?.click()}
                         >
                           <span className="admin-media-add-icon">+</span>
-                          <span className="admin-media-add-copy">
-                            <strong>Agregar media</strong>
-                            <span>Fotos o video</span>
-                          </span>
+                          <span className="admin-media-add-copy">Subir archivo</span>
                         </button>
                         <input
                           ref={mediaInputRef}
@@ -1135,39 +1077,80 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                         />
 
                         {itemDraft.media.length === 0 ? (
-                          <div className="admin-empty-inline">Usa el + para subir fotos o video y construir el detalle del plato.</div>
+                          <div className="admin-empty-inline">Usa el + para subir fotos o video.</div>
                         ) : (
-                          itemDraft.media.map((media) => (
-                            <article key={media.id} className="admin-media-card admin-media-card-compact">
-                              <button
-                                type="button"
-                                className="admin-media-preview-button"
-                                aria-label={`Abrir vista previa`}
-                                title="Ver en grande"
-                                onClick={() => setMediaPreview(media)}
-                              >
-                                {media.type === "video" ? (
-                                  <video src={media.src} muted playsInline />
-                                ) : (
-                                  <img src={media.src} alt={media.alt} />
-                                )}
-                                <span className="admin-media-zoom-badge">Ver</span>
-                              </button>
-                              {itemEditing ? (
-                                <div className="admin-media-actions">
-                                  <button
-                                    className="admin-button admin-button-danger-icon admin-button-small"
-                                    type="button"
-                                    aria-label="Eliminar media"
-                                    title="Eliminar media"
-                                    onClick={() => removeMedia(media.id)}
-                                  >
-                                    <span aria-hidden="true">🗑</span>
-                                  </button>
-                                </div>
-                              ) : null}
-                            </article>
-                          ))
+                          itemDraft.media.map((media) => {
+                             const name = media.fileName || media.file?.name || "";
+                             let ext = name.split(".").pop()?.toLowerCase() || "";
+                             if (!ext) {
+                               const srcWithoutQuery = media.src.split("?")[0];
+                               ext = srcWithoutQuery.split(".").pop()?.toLowerCase() || "";
+                             }
+                             if (!ext || ext.length > 5 || ext.includes("/")) {
+                               ext = media.type === "video" ? "mp4" : "jpg";
+                             }
+                             const mediaLabel = media.type === "video" ? "el video" : "la foto";
+                             const isPendingDelete = mediaPendingDelete === media.id;
+
+                             return (
+                               <article key={media.id} className="admin-media-card admin-media-card-compact">
+                                 {isPendingDelete ? (
+                                   <div className="admin-media-delete-confirm">
+                                     <p>¿Eliminar {mediaLabel === "el video" ? "video" : "foto"} con extensión <strong>.{ext}</strong>?</p>
+                                     <div className="confirm-buttons">
+                                       <button
+                                         type="button"
+                                         className="admin-button admin-button-danger admin-button-small"
+                                         onClick={() => {
+                                           removeMedia(media.id);
+                                           setMediaPendingDelete(null);
+                                         }}
+                                       >
+                                         Sí
+                                       </button>
+                                       <button
+                                         type="button"
+                                         className="admin-button admin-button-secondary admin-button-small"
+                                         onClick={() => setMediaPendingDelete(null)}
+                                       >
+                                         No
+                                       </button>
+                                     </div>
+                                   </div>
+                                 ) : (
+                                   <>
+                                     <button
+                                       type="button"
+                                       className="admin-media-preview-button"
+                                       aria-label={`Abrir vista previa`}
+                                       title="Ver en grande"
+                                       onClick={() => setMediaPreview(media)}
+                                     >
+                                       {media.type === "video" ? (
+                                         <video src={media.src} muted playsInline />
+                                       ) : (
+                                          <img src={media.src} alt={media.alt} />
+                                       )}
+                                       <span className="admin-media-zoom-badge">Ver</span>
+                                     </button>
+                                     {itemEditing ? (
+                                       <div className="admin-media-actions">
+                                         <button
+                                           className="admin-button admin-button-danger-icon admin-button-small"
+                                           type="button"
+                                           aria-label="Eliminar media"
+                                           title="Eliminar media"
+                                           onClick={() => setMediaPendingDelete(media.id)}
+                                         >
+                                           <span aria-hidden="true">✕</span>
+                                         </button>
+                                       </div>
+                                     ) : null}
+                                   </>
+                                 )}
+                               </article>
+                             );
+                           })
                         )}
                       </div>
                       {mediaPreview ? (
@@ -1193,36 +1176,49 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                     </div>
                   </section>
 
-                  <section className="admin-detail-history">
-                    <div className="admin-card-head">
-                      <div>
-                        <p className="admin-section-kicker">Historial</p>
-                        <h4>Auditoría visual</h4>
-                      </div>
-                    </div>
-                    <div className="admin-timeline">
-                      {[
-                        {
-                          label: "Actualizado",
-                          timestamp: itemUpdatedAt,
-                          user: currentUserName
-                        },
-                        {
-                          label: "Creado",
-                          timestamp: itemCreatedAt,
-                          user: currentUserName
-                        }
-                      ]
-                        .sort((left, right) => new Date(right.timestamp ?? 0).getTime() - new Date(left.timestamp ?? 0).getTime())
-                        .map((entry) => (
-                          <article key={`${entry.label}-${entry.timestamp ?? "na"}`}>
-                            <strong>{entry.label}</strong>
-                            <p>{entry.timestamp ? formatDateTime(entry.timestamp) : "Pendiente"}</p>
-                            <span>{entry.user}</span>
-                          </article>
-                        ))}
-                    </div>
-                  </section>
+                  <div className="admin-modal-footer">
+                    {!itemEditing ? (
+                      <>
+                        <button className="admin-button admin-button-edit" type="button" onClick={() => setItemEditing(true)}>
+                          Editar plato
+                        </button>
+                        <button
+                          className={`admin-button ${selectedItem?.active ? "admin-button-danger" : "admin-button-success"}`}
+                          type="button"
+                          onClick={() => {
+                            setItemDraft((current) => ({ ...current, active: !selectedItem?.active }));
+                            setItemEditing(true);
+                          }}
+                        >
+                          {selectedItem?.active ? "Desactivar" : "Activar"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          className="admin-button admin-button-cancel"
+                          type="button"
+                          onClick={() => {
+                            setItemDialogOpen(false);
+                            setItemEditing(false);
+                            setMediaPendingDelete(null);
+                          }}
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          className="admin-button admin-button-primary"
+                          type="button"
+                          onClick={() => void saveItem()}
+                          disabled={saving === "create-item" || saving?.startsWith("update-item-")}
+                        >
+                          {isPending || saving === "create-item" || saving?.startsWith("update-item-")
+                            ? "Guardando..."
+                            : "Guardar"}
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </>
               ) : (
                 <div className="admin-empty-inline">Selecciona un plato o crea uno nuevo.</div>
@@ -1234,39 +1230,99 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
         ) : (
           <>
             <article className="admin-crud-card">
-              <div className="admin-crud-toolbar">
-                <label className="admin-crud-search">
-                  <span>Buscar</span>
-                  <input
-                    className="admin-input"
-                    value={categorySearch}
-                    onChange={(event) => {
-                      setCategorySearch(event.target.value);
-                      setCategoryPage(1);
-                    }}
-                    placeholder="Buscar categoría"
-                  />
-                </label>
+              <div className="admin-crud-toolbar-wrapper">
+                <div className="admin-crud-search-row">
+                  <div className="search-input-wrapper">
+                    {/* Buscador intuitivo con lupa */}
+                    <div className="search-box">
+                      <svg className="search-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                      </svg>
+                      <input
+                        className="admin-input search-input-with-icon"
+                        value={categorySearch}
+                        onChange={(event) => {
+                          setCategorySearch(event.target.value);
+                          setCategoryPage(1);
+                        }}
+                        placeholder="Buscar categoría..."
+                      />
+                    </div>
 
-                <label className="admin-crud-filter">
-                  <span>Estado</span>
-                  <select
-                    className="admin-select"
-                    value={categoryStatusFilter}
-                    onChange={(event) => {
-                      setCategoryStatusFilter(event.target.value as typeof categoryStatusFilter);
-                      setCategoryPage(1);
-                    }}
-                  >
-                    <option value="all">Todos</option>
-                    <option value="active">Activas</option>
-                    <option value="inactive">Inactivas</option>
-                  </select>
-                </label>
+                    {/* Botón de Filtros (sliders) */}
+                    <button
+                      type="button"
+                      className={`admin-filter-toggle-btn-icon ${showFilters ? "active" : ""}`}
+                      onClick={() => setShowFilters(!showFilters)}
+                      aria-label="Filtrar categorías"
+                      title="Filtros"
+                    >
+                      <svg className="filter-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                      </svg>
+                    </button>
+
+                    {/* Botón + circular al lado del botón de filtros */}
+                    <button
+                      className="admin-fab-circular"
+                      type="button"
+                      onClick={() => {
+                        setCategoryMode("create");
+                        setCategoryDraft(createCategoryDraft(undefined));
+                        setSelectedCategoryId(null);
+                        setCategoryEditing(true);
+                        setCategoryDialogOpen(true);
+                        setItemDialogOpen(false);
+                      }}
+                      aria-label="Nueva categoría"
+                      title="Nueva categoría"
+                    >
+                      <span>+</span>
+                    </button>
+                  </div>
+                </div>
+
+                {showFilters && (
+                  <div className="admin-crud-filters-expanded">
+                    {/* Selector de Vista (Platos / Categorías) */}
+                    <label className="admin-crud-filter">
+                      <span>Ver listado de</span>
+                      <select
+                        className="admin-select"
+                        value={activeTab}
+                        onChange={(event) => {
+                          const tab = event.target.value as "items" | "categories";
+                          setActiveTab(tab);
+                          setItemDialogOpen(false);
+                          setCategoryDialogOpen(false);
+                        }}
+                      >
+                        <option value="items">Platos</option>
+                        <option value="categories">Categorías</option>
+                      </select>
+                    </label>
+
+                    <label className="admin-crud-filter">
+                      <span>Estado</span>
+                      <select
+                        className="admin-select"
+                        value={categoryStatusFilter}
+                        onChange={(event) => {
+                          setCategoryStatusFilter(event.target.value as typeof categoryStatusFilter);
+                          setCategoryPage(1);
+                        }}
+                      >
+                        <option value="all">Todos</option>
+                        <option value="active">Activas</option>
+                        <option value="inactive">Inactivas</option>
+                      </select>
+                    </label>
+                  </div>
+                )}
               </div>
 
               <div className="admin-table-wrap">
-                <table className="admin-table">
+                <table className="admin-table desktop-only-table">
                   <thead>
                     <tr>
                       <th>Categoría</th>
@@ -1316,9 +1372,10 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                           <td>{category.order}</td>
                           <td>{category.items.length}</td>
                           <td>
-                            <span className={`admin-status-chip ${category.active ? "is-success" : "is-muted"}`}>
-                              {category.active ? "Activa" : "Inactiva"}
-                            </span>
+                            <span
+                              className={`admin-status-dot ${category.active ? "is-active" : "is-inactive"}`}
+                              title={category.active ? "Activa" : "Inactiva"}
+                            />
                           </td>
                           <td>{formatDateTime(category.createdAt)}</td>
                           <td className="admin-row-arrow">›</td>
@@ -1327,6 +1384,52 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                     )}
                   </tbody>
                 </table>
+
+                {/* ── Vista responsiva móvil (Listado de Tarjetas para Categorías) ── */}
+                <div className="admin-menu-mobile-list mobile-only-list">
+                  {pagedCategories.length === 0 ? (
+                    <div className="admin-empty-inline">
+                      No hay categorías con esos filtros.
+                    </div>
+                  ) : (
+                    pagedCategories.map((category) => (
+                      <div
+                        key={category.id}
+                        className={`admin-mobile-card ${category.id === selectedCategory?.id ? "is-selected" : ""}`}
+                        role="button"
+                        onClick={() => {
+                          setCategoryMode("list");
+                          setSelectedCategoryId(category.id);
+                          setCategoryDraft(createCategoryDraft(category));
+                          setCategoryEditing(false);
+                          setCategoryDialogOpen(true);
+                        }}
+                      >
+                        <div className="mobile-card-row-content">
+                          <div className="mobile-card-main-info">
+                            <div className="mobile-card-name-line">
+                              <strong className="mobile-card-name">
+                                {category.emoji ?? "•"} {category.name}
+                              </strong>
+                              <span
+                                className={`admin-status-dot ${category.active ? "is-active" : "is-inactive"}`}
+                                title={category.active ? "Activa" : "Inactiva"}
+                              />
+                            </div>
+                            <div className="mobile-card-sub-line">
+                              <span className="mobile-card-category">{category.items.length} platos</span>
+                              <span className="mobile-card-divider">•</span>
+                              <span className="mobile-card-category">Prioridad: {category.order}</span>
+                            </div>
+                          </div>
+                          <span className="mobile-card-arrow-container">
+                            <span className="mobile-card-arrow">›</span>
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
 
               <div className="admin-table-footer">
@@ -1392,9 +1495,11 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                     <div>
                       <p className="admin-section-kicker">{categoryMode === "create" ? "Nueva categoría" : "Detalle"}</p>
                       <h3 id="menu-category-modal-title">
-                        {categoryMode === "create" ? "Crear categoría" : selectedCategory?.name ?? "Selecciona una categoría"}
+                        {categoryMode === "create"
+                          ? (categoryDraft.name ? `Crear categoría: ${categoryDraft.name}` : "Crear categoría")
+                          : (categoryDraft.name || selectedCategory?.name || "Selecciona una categoría")}
                       </h3>
-                      <p className="admin-paragraph">Gestiona la estructura visual del menú desde aquí.</p>
+                      <p className="admin-paragraph">Completa la información de la categoría abajo.</p>
                     </div>
                     <div className="admin-detail-actions">
                       <button
@@ -1407,81 +1512,11 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                       >
                         Cerrar
                       </button>
-                      <button
-                        className="admin-fab admin-fab-inline"
-                        type="button"
-                        onClick={() => {
-                          setCategoryMode("create");
-                          setCategoryDraft(createCategoryDraft(undefined));
-                          setSelectedCategoryId(null);
-                          setCategoryEditing(true);
-                        }}
-                      >
-                        <span>+</span>
-                        Nueva categoría
-                      </button>
                     </div>
                   </div>
 
                   {selectedCategory || categoryMode === "create" ? (
-                <>
-                  <div className="admin-detail-hero">
-                    <div className="admin-avatar admin-avatar-large">{getInitials(categoryDraft.name || selectedCategory?.name || "C")}</div>
-                    <div>
-                      <strong>{categoryDraft.name || selectedCategory?.name || "Nueva categoría"}</strong>
-                      <p>{categoryDraft.emoji || selectedCategory?.emoji || "•"}</p>
-                      <p>{selectedCategory ? `Creada ${formatDateTime(selectedCategory.createdAt)}` : "Borrador nuevo"}</p>
-                    </div>
-                    <div className="admin-detail-actions">
-                      {!categoryEditing ? (
-                        <>
-                          <button className="admin-button admin-button-secondary" type="button" onClick={() => setCategoryEditing(true)}>
-                            Guardar
-                          </button>
-                          <button
-                            className="admin-button admin-button-danger-icon"
-                            type="button"
-                            aria-label={selectedCategory?.active ? "Anular" : "Activar"}
-                            title={selectedCategory?.active ? "Anular" : "Activar"}
-                            onClick={() => {
-                              setCategoryDraft((current) => ({ ...current, active: !selectedCategory?.active }));
-                              setCategoryEditing(true);
-                            }}
-                          >
-                            <span aria-hidden="true">🗑</span>
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            className="admin-button admin-button-secondary"
-                            type="button"
-                            onClick={() => {
-                              if (categoryMode === "create") {
-                                setCategoryDraft(createCategoryDraft(undefined));
-                              } else if (selectedCategory) {
-                                setCategoryDraft(createCategoryDraft(selectedCategory));
-                                setCategoryEditing(false);
-                              }
-                            }}
-                          >
-                            Cancelar
-                          </button>
-                          <button
-                            className="admin-button admin-button-primary"
-                            type="button"
-                            onClick={() => void saveCategory()}
-                            disabled={saving === "create-category" || saving?.startsWith("update-category-")}
-                          >
-                            {isPending || saving === "create-category" || saving?.startsWith("update-category-")
-                              ? "Guardando..."
-                              : "Guardar cambios"}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
+                    <>
                   <div className="admin-detail-grid">
                     <section className="admin-detail-section">
                       <div className="admin-card-head">
@@ -1555,36 +1590,52 @@ export function AdminMenuPanel({ venueId, menu, currentUserName }: AdminMenuPane
                           <dt>Estado</dt>
                           <dd>{categoryDraft.active ? "Activa" : "Inactiva"}</dd>
                         </div>
-                        <div>
-                          <dt>Creada</dt>
-                          <dd>{selectedCategory ? formatDateTime(selectedCategory.createdAt) : "Pendiente"}</dd>
-                        </div>
-                        <div>
-                          <dt>Actualizada</dt>
-                          <dd>{selectedCategory ? formatDateTime(selectedCategory.updatedAt) : "Pendiente"}</dd>
-                        </div>
                       </dl>
                     </section>
                   </div>
 
-                  <section className="admin-detail-history">
-                    <div className="admin-card-head">
-                      <div>
-                        <p className="admin-section-kicker">Historial</p>
-                        <h4>Auditoría visual</h4>
-                      </div>
-                    </div>
-                    <div className="admin-timeline">
-                      <article>
-                        <strong>Creado</strong>
-                        <p>{selectedCategory ? formatDateTime(selectedCategory.createdAt) : "Pendiente"}</p>
-                      </article>
-                      <article>
-                        <strong>Actualizado</strong>
-                        <p>{selectedCategory ? formatDateTime(selectedCategory.updatedAt) : "Pendiente"}</p>
-                      </article>
-                    </div>
-                  </section>
+                  <div className="admin-modal-footer">
+                    {!categoryEditing ? (
+                      <>
+                        <button className="admin-button admin-button-edit" type="button" onClick={() => setCategoryEditing(true)}>
+                          Editar categoría
+                        </button>
+                        <button
+                          className={`admin-button ${selectedCategory?.active ? "admin-button-danger" : "admin-button-success"}`}
+                          type="button"
+                          onClick={() => {
+                            setCategoryDraft((current) => ({ ...current, active: !selectedCategory?.active }));
+                            setCategoryEditing(true);
+                          }}
+                        >
+                          {selectedCategory?.active ? "Desactivar" : "Activar"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          className="admin-button admin-button-cancel"
+                          type="button"
+                          onClick={() => {
+                            setCategoryDialogOpen(false);
+                            setCategoryEditing(false);
+                          }}
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          className="admin-button admin-button-primary"
+                          type="button"
+                          onClick={() => void saveCategory()}
+                          disabled={saving === "create-category" || saving?.startsWith("update-category-")}
+                        >
+                          {isPending || saving === "create-category" || saving?.startsWith("update-category-")
+                            ? "Guardando..."
+                            : "Guardar cambios"}
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </>
               ) : (
                 <div className="admin-empty-inline">Selecciona una categoría o crea una nueva.</div>

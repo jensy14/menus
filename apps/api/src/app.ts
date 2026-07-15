@@ -16,7 +16,8 @@ const _require = createRequire(import.meta.url);
 
 export function createServer() {
   const app = Fastify({
-    logger: true
+    logger: true,
+    bodyLimit: 50 * 1024 * 1024
   });
 
   app.register(cors, {
@@ -33,7 +34,7 @@ export function createServer() {
   // Soporte para subida de archivos (multipart/form-data)
   app.register(fastifyMultipart, {
     limits: {
-      fileSize: 8 * 1024 * 1024 // 8 MB máximo por imagen
+      fileSize: 50 * 1024 * 1024 // 50 MB máximo por archivo
     }
   });
 

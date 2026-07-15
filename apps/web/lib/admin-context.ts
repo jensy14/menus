@@ -8,7 +8,7 @@ export async function getAdminContext() {
     return null;
   }
 
-  const venueId = session.role === "owner" ? session.venueId ?? botanaBrand.venueId : null;
+  const venueId = session.role === "super_admin" ? null : session.venueId ?? botanaBrand.venueId;
   const activeVenueId = venueId ?? botanaBrand.venueId;
   const cookieHeader = await getAdminCookieHeader();
 

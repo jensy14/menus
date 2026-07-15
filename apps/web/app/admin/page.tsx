@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AdminConsole } from "../../components/admin-console";
+import { AdminDashboard } from "../../components/admin-dashboard";
 import {
   getAdminAreas,
   getAdminMenu,
@@ -30,10 +30,7 @@ export default async function AdminPage() {
   ]);
 
   return (
-    <AdminConsole
-      session={session}
-      restaurantName="Restaurante Demo"
-      venueId={venueId}
+    <AdminDashboard
       overview={overview}
       menu={menu}
       areas={areas}

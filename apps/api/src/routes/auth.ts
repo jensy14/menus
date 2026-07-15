@@ -6,7 +6,23 @@ import {
   verifyAdminPassword
 } from "@menus/shared/admin-auth";
 
-const loginRoles: Array<"super_admin" | "owner"> = ["super_admin", "owner"];
+const loginRoles: Array<
+  | "super_admin"
+  | "owner"
+  | "manager"
+  | "kitchen"
+  | "waiter"
+  | "cashier"
+  | "analyst"
+> = [
+  "super_admin",
+  "owner",
+  "manager",
+  "kitchen",
+  "waiter",
+  "cashier",
+  "analyst"
+];
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -43,7 +59,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
       });
     }
 
-    const sessionRole = account.role === "super_admin" || account.role === "owner" ? account.role : null;
+    const sessionRole = loginRoles.includes(account.role as any) ? account.role : null;
     if (!sessionRole) {
       return reply.code(401).send({
         success: false,

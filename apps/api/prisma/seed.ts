@@ -265,7 +265,8 @@ async function main() {
     (await prisma.guestSession.findFirst({
       where: {
         tableId: table12.id,
-        endedAt: null
+        endedAt: null,
+        status: "ACTIVE"
       },
       orderBy: {
         startedAt: "desc"
@@ -273,19 +274,36 @@ async function main() {
     })) ??
     (await prisma.guestSession.create({
       data: {
-        tableId: table12.id
+        tableId: table12.id,
+        status: "ACTIVE",
+        lastActivityAt: new Date()
+      }
+    }));
+
+  const participant =
+    (await prisma.guestParticipant.findUnique({
+      where: {
+        token: "demo-participant-token"
+      }
+    })) ??
+    (await prisma.guestParticipant.create({
+      data: {
+        sessionId: session.id,
+        token: "demo-participant-token",
+        name: "Comensal Demo",
+        status: "ACTIVE"
       }
     }));
 
   const cart = await prisma.cart.upsert({
     where: {
-      sessionId: session.id
+      participantId: participant.id
     },
     update: {
       status: "submitted"
     },
     create: {
-      sessionId: session.id,
+      participantId: participant.id,
       status: "submitted"
     }
   });
@@ -317,12 +335,14 @@ async function main() {
     (await prisma.order.findFirst({
       where: {
         sessionId: session.id,
+        participantId: participant.id,
         notes: "Mesa lista para pedir."
       }
     })) ??
     (await prisma.order.create({
       data: {
         sessionId: session.id,
+        participantId: participant.id,
         tableId: table12.id,
         venueId: restaurant.id,
         status: "submitted",
@@ -358,6 +378,7 @@ async function main() {
   const existingRequest = await prisma.waiterRequest.findFirst({
     where: {
       sessionId: session.id,
+      participantId: participant.id,
       type: "call_waiter"
     }
   });
@@ -366,15 +387,23 @@ async function main() {
     await prisma.waiterRequest.create({
       data: {
         sessionId: session.id,
+        participantId: participant.id,
         tableId: table12.id,
         type: "call_waiter"
       }
     });
   }
 
+  await prisma.itemLike.deleteMany({
+    where: {
+      participantId: participant.id
+    }
+  });
+
   await prisma.itemLike.create({
     data: {
       sessionId: session.id,
+      participantId: participant.id,
       menuItemId: itemIds.item_demo_01
     }
   });
@@ -382,6 +411,7 @@ async function main() {
   await prisma.itemLike.create({
     data: {
       sessionId: session.id,
+      participantId: participant.id,
       menuItemId: itemIds.item_demo_03
     }
   });

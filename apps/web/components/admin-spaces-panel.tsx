@@ -9,7 +9,8 @@ import {
   createAdminTable,
   deleteAdminTable,
   updateAdminArea,
-  updateAdminTable
+  updateAdminTable,
+  closeAdminTableSession
 } from "../lib/api";
 
 type AdminSpacesPanelProps = {
@@ -83,8 +84,13 @@ function createAreaDraft(area?: AdminArea): AreaDraft {
 export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelProps) {
   const router = useRouter();
   const currentAreas = areas ?? [];
-  const currentTables = tables ?? [];
+  const [panelTables, setPanelTables] = useState<AdminTable[]>(tables ?? []);
+  const currentTables = panelTables;
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setPanelTables(tables ?? []);
+  }, [tables]);
   const [toast, setToast] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -276,6 +282,40 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
     );
   }
 
+  async function closeSelectedTableSession() {
+    if (!selectedTable) {
+      return;
+    }
+
+    await runAction(
+      `close-table-session-${selectedTable.id}`,
+      async () => {
+        await closeAdminTableSession(selectedTable.id);
+        setPanelTables((prev) =>
+          prev.map((t) => (t.id === selectedTable.id ? { ...t, sessionActive: false } : t))
+        );
+      },
+      "Sesión de la mesa cerrada con éxito",
+      () => {
+        setTableDialogOpen(false);
+        setSelectedTable(null);
+      }
+    );
+  }
+
+  async function handleCloseTableSessionFromList(tableId: string) {
+    await runAction(
+      `close-table-session-${tableId}`,
+      async () => {
+        await closeAdminTableSession(tableId);
+        setPanelTables((prev) =>
+          prev.map((t) => (t.id === tableId ? { ...t, sessionActive: false } : t))
+        );
+      },
+      "Sesión de la mesa cerrada con éxito"
+    );
+  }
+
   function openTableQrPrint() {
     const code = tableDraft.code.trim();
     if (!code) {
@@ -355,7 +395,7 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
           </div>
           <button className="admin-fab" type="button" onClick={openCreateTableDialog}>
             <span>+</span>
-            Nueva mesa
+            <span className="desktop-only-text">Nueva mesa</span>
           </button>
         </div>
 
@@ -432,7 +472,7 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
             </label>
           </div>
 
-          <div className="admin-table-wrap">
+          <div className="admin-table-wrap desktop-only-table">
             <table className="admin-table">
               <thead>
                 <tr>
@@ -476,7 +516,33 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
                           {table.active ? "Activa" : "Inactiva"}
                         </span>
                       </td>
-                      <td>{table.sessionActive ? "Sesión abierta" : "Libre"}</td>
+                      <td>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                          <span>{table.sessionActive ? "Sesión abierta" : "Libre"}</span>
+                          {table.sessionActive && (
+                            <button
+                              type="button"
+                              className="admin-button admin-button-secondary"
+                              style={{
+                                padding: "2px 8px",
+                                fontSize: "0.75rem",
+                                color: "#ef4444",
+                                borderColor: "#ef4444",
+                                background: "transparent",
+                                cursor: "pointer",
+                                borderRadius: "4px"
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleCloseTableSessionFromList(table.id);
+                              }}
+                              disabled={saving === `close-table-session-${table.id}`}
+                            >
+                              {saving === `close-table-session-${table.id}` ? "..." : "Cerrar"}
+                            </button>
+                          )}
+                        </div>
+                      </td>
                       <td>{formatDateTime(table.createdAt)}</td>
                       <td className="admin-row-arrow">›</td>
                     </tr>
@@ -484,6 +550,86 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* Vista Móvil (Tarjetas) */}
+          <div className="mobile-only-list admin-menu-mobile-list" style={{ marginTop: "16px" }}>
+            {pagedTables.length === 0 ? (
+              <div className="admin-empty-inline" style={{ padding: "32px 16px" }}>
+                No hay mesas con esos filtros.
+              </div>
+            ) : (
+              pagedTables.map((table) => (
+                <div
+                  key={table.id}
+                  className="admin-mobile-card"
+                  onClick={() => openEditTableDialog(table)}
+                >
+                  <div className="mobile-card-row-content">
+                    <div className="mobile-card-main-info">
+                      <div className="mobile-card-name-line">
+                        <span className="mobile-card-name">
+                          Mesa {table.label}
+                        </span>
+                        <span className={`admin-status-chip ${table.active ? "is-success" : "is-muted"}`} style={{ fontSize: "0.75rem", padding: "2px 6px" }}>
+                          {table.active ? "Activa" : "Inactiva"}
+                        </span>
+                      </div>
+                      
+                      <div className="mobile-card-sub-line" style={{ marginTop: "4px", gap: "8px" }}>
+                        <span className="mobile-card-category" style={{ background: "rgba(15, 23, 42, 0.05)", padding: "2px 6px", borderRadius: "4px" }}>
+                          {table.area ?? "Sin área"}
+                        </span>
+                        {table.code && (
+                          <span style={{ color: "#475569" }}>
+                            QR: <code>{table.code}</code>
+                          </span>
+                        )}
+                      </div>
+
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "8px" }}>
+                        <span className={`admin-status-chip ${table.sessionActive ? "is-success" : "is-muted"}`} style={{ 
+                          fontSize: "0.75rem", 
+                          padding: "2px 6px",
+                          color: table.sessionActive ? "#1e3a8a" : "#64748b",
+                          background: table.sessionActive ? "#dbeafe" : "#f1f5f9"
+                        }}>
+                          {table.sessionActive ? "Sesión abierta" : "Libre"}
+                        </span>
+                        {table.sessionActive && (
+                          <button
+                            type="button"
+                            className="admin-button"
+                            style={{
+                              padding: "4px 10px",
+                              fontSize: "0.75rem",
+                              color: "#ef4444",
+                              borderColor: "#ef4444",
+                              background: "rgba(239, 68, 68, 0.05)",
+                              cursor: "pointer",
+                              borderRadius: "6px",
+                              border: "1px solid #ef4444",
+                              fontWeight: 600
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleCloseTableSessionFromList(table.id);
+                            }}
+                            disabled={saving === `close-table-session-${table.id}`}
+                          >
+                            {saving === `close-table-session-${table.id}` ? "..." : "Cerrar Mesa"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mobile-card-arrow-container">
+                      <span className="mobile-card-arrow">›</span>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
 
           <div className="admin-table-footer">
@@ -770,6 +916,16 @@ export function AdminSpacesPanel({ venueId, areas, tables }: AdminSpacesPanelPro
                   onClick={() => setTableDeleteDialogOpen(true)}
                 >
                   Eliminar
+                </button>
+              ) : null}
+              {tableMode === "edit" && selectedTable?.sessionActive ? (
+                <button
+                  className="admin-button admin-button-secondary"
+                  type="button"
+                  onClick={() => void closeSelectedTableSession()}
+                  style={{ color: "#ef4444", borderColor: "#ef4444" }}
+                >
+                  Cerrar sesión
                 </button>
               ) : null}
               <button className="admin-button admin-button-secondary" type="button" onClick={() => setTableDialogOpen(false)}>

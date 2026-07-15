@@ -1,6 +1,7 @@
-import { notFound } from "next/navigation";
-import { MenuExperience } from "../../../components/menu-experience";
-import { getQrLookup, getVenueMenu } from "../../../lib/api";
+import { notFound, redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { getQrLookup, getGuestSessionDetails } from "../../../lib/api";
+import { WelcomeScreen } from "../../../components/welcome-screen";
 
 type PageProps = {
   params: Promise<{
@@ -16,18 +17,31 @@ export default async function MenuCodePage({ params }: PageProps) {
     notFound();
   }
 
-  const initialMenu = await getVenueMenu(qr.venue.id, "latest").catch(() => null);
+  const cookieStore = await cookies();
+  const token = cookieStore.get("participant_token")?.value;
 
-  if (!initialMenu) {
-    notFound();
+  let canRedirect = false;
+  if (qr.hasActiveSession && token && qr.activeSessionId) {
+    // Validar si el token de la cookie pertenece a la sesión activa actual de la mesa
+    const sessionDetails = await getGuestSessionDetails(qr.activeSessionId, {
+      Cookie: `participant_token=${token}`
+    }).catch(() => null);
+    
+    if (sessionDetails) {
+      canRedirect = true;
+    }
+  }
+
+  if (canRedirect && qr.activeSessionId) {
+    redirect(`/session/${qr.activeSessionId}`);
   }
 
   return (
-    <MenuExperience
+    <WelcomeScreen
       code={code}
-      venue={qr.venue}
-      table={qr.table}
-      initialMenu={initialMenu}
+      venueName={qr.venue.name}
+      tableName={qr.table.label}
+      hasActiveSession={qr.hasActiveSession}
     />
   );
 }
@@ -37,7 +51,7 @@ export async function generateMetadata({ params }: PageProps) {
   const qr = await getQrLookup(code).catch(() => null);
 
   return {
-    title: qr?.venue.name ? `${qr.venue.name} · Menú` : "Menú · Menus SaaS",
+    title: qr?.venue.name ? `${qr.venue.name} · Mesa ${qr.table.label}` : "Menú · Menus SaaS",
     description: qr?.venue.name ? `Explora el menú interactivo de ${qr.venue.name}` : "Menú interactivo"
   };
 }

@@ -13,7 +13,12 @@ export function PrintQrClient({ code, label, venue }: PrintQrClientProps) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [origin, setOrigin] = useState("");
   const qrUrl = `/api/backend/v1/admin/qr/${encodeURIComponent(code)}`;
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
 
   useEffect(() => {
     fetch(qrUrl)
@@ -45,6 +50,20 @@ export function PrintQrClient({ code, label, venue }: PrintQrClientProps) {
             <div dangerouslySetInnerHTML={{ __html: svgContent }} />
           )}
         </div>
+
+        {/* Temporary URL link for testing - hidden in print */}
+        {origin && (
+          <div className="print-qr-target-link no-print" style={{ marginTop: "12px", fontSize: "0.85rem", textAlign: "center" }}>
+            <a
+              href={`${origin}/menu/${code}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "#2563eb", textDecoration: "underline", wordBreak: "break-all", fontWeight: 500 }}
+            >
+              Ir al menú en el navegador ({code})
+            </a>
+          </div>
+        )}
 
         <div className="print-qr-label">{label}</div>
         <div className="print-qr-hint">Escanea para ver el menú y ordenar</div>

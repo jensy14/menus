@@ -8,6 +8,8 @@ import { requireAdminSession, resolveVenueScope } from "../lib/admin-auth.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { toMoney, toNumber } from "../lib/serialize.js";
 import QRCode from "qrcode";
+import { SessionService } from "../services/session.js";
+
 
 const orderStatusOrder = {
   submitted: 0,
@@ -235,7 +237,12 @@ async function readAdminMenuItemPayload(request: any) {
 
   for await (const part of request.parts()) {
     if (part.type === "file") {
-      uploadedFiles.set(part.fieldname, part);
+      const buffer = await part.toBuffer();
+      uploadedFiles.set(part.fieldname, {
+        filename: part.filename,
+        mimetype: part.mimetype,
+        toBuffer: async () => buffer
+      });
       continue;
     }
 
@@ -1500,6 +1507,25 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       }
     });
 
+    if (updated.type === "request_bill" && body.status === "closed") {
+      const activeSession = await SessionService.getActiveSessionByTable(waiterRequest.tableId);
+      if (activeSession) {
+        setTimeout(async () => {
+          try {
+            const currentSession = await prisma.guestSession.findUnique({
+              where: { id: activeSession.id }
+            });
+            if (currentSession && currentSession.status === "ACTIVE") {
+              await SessionService.closeSession(activeSession.id);
+              console.log(`[Auto-Close] Session ${activeSession.id} closed automatically 5 minutes after bill was attended.`);
+            }
+          } catch (error) {
+            console.error("[Auto-Close Error] Failed to auto-close session:", error);
+          }
+        }, 5 * 60 * 1000);
+      }
+    }
+
     return {
       success: true,
       data: {
@@ -1568,7 +1594,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
         area: true,
         sessions: {
           where: {
-            endedAt: null
+            status: "ACTIVE"
           },
           take: 1
         }
@@ -1613,6 +1639,20 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     const venueId = resolveVenueScope(session, existing.venueId);
     if (venueId !== existing.venueId) {
       return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    if (body?.label && toStringValue(body.label).length > 100) {
+      return reply.code(400).send({ success: false, error: "label must be 100 characters or less" });
+    }
+
+    if (body?.areaId) {
+      const area = await prisma.area.findUnique({ where: { id: body.areaId } });
+      if (!area || area.venueId !== existing.venueId) {
+        return reply.code(400).send({
+          success: false,
+          error: "Area not found or does not belong to this venue"
+        });
+      }
     }
 
     const updated = await prisma.table.update({
@@ -1660,7 +1700,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       where: { id: tableId },
       include: {
         sessions: {
-          where: { endedAt: null },
+          where: { status: "ACTIVE" },
           take: 1
         },
         orders: {
@@ -1691,6 +1731,38 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       success: true,
       data: {
         id: tableId
+      }
+    };
+  });
+
+  app.post("/v1/admin/tables/:tableId/close", async (request, reply) => {
+    const session = await requireAdminSession(request, reply);
+    if (!session) {
+      return;
+    }
+
+    const { tableId } = request.params as { tableId: string };
+    const existing = await prisma.table.findUnique({ where: { id: tableId } });
+
+    if (!existing) {
+      return reply.code(404).send({ success: false, error: "Table not found" });
+    }
+
+    const venueId = resolveVenueScope(session, existing.venueId);
+    if (venueId !== existing.venueId) {
+      return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    const activeSession = await SessionService.getActiveSessionByTable(tableId);
+    if (activeSession) {
+      await SessionService.closeSession(activeSession.id);
+    }
+
+    return {
+      success: true,
+      data: {
+        tableId,
+        sessionClosed: !!activeSession
       }
     };
   });
@@ -1787,6 +1859,10 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     const venueId = resolveVenueScope(session, existing.venueId);
     if (venueId !== existing.venueId) {
       return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    if (body?.name && toStringValue(body.name).length > 100) {
+      return reply.code(400).send({ success: false, error: "name must be 100 characters or less" });
     }
 
     const updated = await prisma.menuCategory.update({
@@ -2026,6 +2102,10 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       });
     }
 
+    if (name.length > 100) {
+      return reply.code(400).send({ success: false, error: "name must be 100 characters or less" });
+    }
+
     const category = await prisma.menuCategory.create({
       data: {
         venueId,
@@ -2064,10 +2144,29 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     const price = toNumberValue(payload.price, 0);
     const etaMinutes = toNumberValue(payload.etaMinutes, 0);
 
-    if (!venueId || !categoryId || !name || !description || price <= 0) {
+    if (!venueId || !categoryId || !name || !description || price < 0) {
       return reply.code(400).send({
         success: false,
         error: "venueId, categoryId, name, description and price are required"
+      });
+    }
+
+    if (name.length > 150) {
+      return reply.code(400).send({
+        success: false,
+        error: "name must be 150 characters or less"
+      });
+    }
+
+    // Validación multi-tenant: la categoría debe existir y pertenecer al venue resuelto
+    const category = await prisma.menuCategory.findUnique({
+      where: { id: categoryId }
+    });
+
+    if (!category || category.venueId !== venueId) {
+      return reply.code(400).send({
+        success: false,
+        error: "Category not found or does not belong to this venue"
       });
     }
 
@@ -2165,6 +2264,27 @@ export async function registerAdminRoutes(app: FastifyInstance) {
 
     const payload = await readAdminMenuItemPayload(request);
 
+    if (payload.name && toStringValue(payload.name).length > 150) {
+      return reply.code(400).send({
+        success: false,
+        error: "name must be 150 characters or less"
+      });
+    }
+
+    // Validación multi-tenant: la nueva categoría debe pertenecer al venue del item
+    const targetCategoryId = toStringValue(payload.categoryId);
+    if (targetCategoryId && targetCategoryId !== existing.categoryId) {
+      const category = await prisma.menuCategory.findUnique({
+        where: { id: targetCategoryId }
+      });
+      if (!category || category.venueId !== existing.venueId) {
+        return reply.code(400).send({
+          success: false,
+          error: "Category not found or does not belong to this venue"
+        });
+      }
+    }
+
     const updated = await prisma.menuItem.update({
       where: { id: itemId },
       data: {
@@ -2256,6 +2376,10 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       return reply.code(400).send({ success: false, error: "venueId and name are required" });
     }
 
+    if (name.length > 100) {
+      return reply.code(400).send({ success: false, error: "name must be 100 characters or less" });
+    }
+
     const area = await prisma.area.create({
       data: {
         venueId,
@@ -2297,6 +2421,10 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     const venueId = resolveVenueScope(session, existing.venueId);
     if (venueId !== existing.venueId) {
       return reply.code(403).send({ success: false, error: "Forbidden" });
+    }
+
+    if (body?.name && toStringValue(body.name).length > 100) {
+      return reply.code(400).send({ success: false, error: "name must be 100 characters or less" });
     }
 
     const updated = await prisma.area.update({
@@ -2368,6 +2496,20 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       return reply.code(400).send({ success: false, error: "venueId and label are required" });
     }
 
+    if (label.length > 100) {
+      return reply.code(400).send({ success: false, error: "label must be 100 characters or less" });
+    }
+
+    if (body?.areaId) {
+      const area = await prisma.area.findUnique({ where: { id: body.areaId } });
+      if (!area || area.venueId !== venueId) {
+        return reply.code(400).send({
+          success: false,
+          error: "Area not found or does not belong to this venue"
+        });
+      }
+    }
+
     const table = await prisma.table.create({
       data: {
         venueId,
@@ -2435,7 +2577,9 @@ export async function registerAdminRoutes(app: FastifyInstance) {
 
     const ext = data.mimetype.split("/")[1] ?? "jpg";
     const filename = `${crypto.randomUUID()}.${ext}`;
-    const uploadPath = `${process.cwd()}/uploads/items/${filename}`;
+    const uploadDir = path.join(uploadRoot, "items");
+    await fs.mkdir(uploadDir, { recursive: true });
+    const uploadPath = path.join(uploadDir, filename);
 
     const { createWriteStream } = await import("node:fs");
     await new Promise<void>((resolve, reject) => {

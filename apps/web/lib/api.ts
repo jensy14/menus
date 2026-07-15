@@ -65,6 +65,8 @@ export type QrLookupResponse = {
   code: string;
   venue: Venue;
   table: Table;
+  hasActiveSession: boolean;
+  activeSessionId: string | null;
 };
 
 export type PublicVenueDirectoryResponse = {
@@ -132,7 +134,8 @@ export type LikeResponse = {
 
 export type SessionResponse = {
   sessionId: string;
-  tableId: string;
+  participantId: string;
+  name: string;
   code: string;
 };
 
@@ -172,10 +175,10 @@ export async function getVenueMenu(venueId: string, sort: "latest" | "popular" =
   );
 }
 
-export async function createGuestSession(code: string) {
+export async function createGuestSession(code: string, name: string) {
   return request<SessionResponse>("/v1/public/sessions", {
     method: "POST",
-    body: JSON.stringify({ code })
+    body: JSON.stringify({ code, name })
   });
 }
 
@@ -223,6 +226,22 @@ export async function submitOrder(sessionId: string, notes?: string) {
     method: "POST",
     body: JSON.stringify({ sessionId, notes })
   });
+}
+export type CustomerOrder = {
+  id: string;
+  status: "draft" | "submitted" | "accepted" | "in_kitchen" | "served" | "closed" | "cancelled";
+  createdAt: string;
+  notes: string | null;
+  participantName: string;
+  items: Array<{
+    title: string;
+    quantity: number;
+    unitPrice: number;
+  }>;
+};
+
+export async function getCustomerOrders(sessionId: string) {
+  return request<CustomerOrder[]>(`/v1/public/sessions/${encodeURIComponent(sessionId)}/orders`);
 }
 
 export async function requestWaiter(
@@ -986,5 +1005,32 @@ export async function deleteAdminMenuItemMedia(itemId: string, mediaId: string) 
   return request<{ id: string }>(
     `/v1/admin/menu/items/${encodeURIComponent(itemId)}/media/${encodeURIComponent(mediaId)}`,
     { method: "DELETE" }
+  );
+}
+
+export async function closeAdminTableSession(tableId: string, headers?: HeadersInit) {
+  return request<{ tableId: string; sessionClosed: boolean }>(
+    `/v1/admin/tables/${encodeURIComponent(tableId)}/close`,
+    {
+      method: "POST",
+      body: JSON.stringify({})
+    },
+    headers
+  );
+}
+
+export type SessionDetailsResponse = {
+  sessionId: string;
+  participantId: string;
+  name: string;
+  venue: Venue;
+  table: Table;
+};
+
+export async function getGuestSessionDetails(sessionId: string, headers?: HeadersInit) {
+  return request<SessionDetailsResponse>(
+    `/v1/public/sessions/${encodeURIComponent(sessionId)}`,
+    undefined,
+    headers
   );
 }

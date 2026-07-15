@@ -37,6 +37,18 @@ enum AdminMemberRole {
   analyst
 }
 
+enum SessionStatus {
+  ACTIVE
+  CLOSED
+  EXPIRED
+}
+
+enum ParticipantStatus {
+  ACTIVE
+  INACTIVE
+}
+
+
 model Tenant {
   id            String        @id @default(cuid())
   name          String
@@ -194,16 +206,42 @@ model QRCode {
 }
 
 model GuestSession {
-  id         String   @id @default(cuid())
-  tableId    String
-  startedAt  DateTime @default(now())
-  endedAt    DateTime?
-  table      Table    @relation(fields: [tableId], references: [id], onDelete: Cascade)
-  cart       Cart?
-  orders     Order[]
-  likes      ItemLike[]
-  waiterRequests WaiterRequest[]
+  id               String           @id @default(cuid())
+  tableId          String
+  status           SessionStatus    @default(ACTIVE)
+  startedAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  lastActivityAt   DateTime         @default(now())
+  endedAt          DateTime?
+  table            Table            @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  participants     GuestParticipant[]
+  orders           Order[]
+  likes            ItemLike[]
+  waiterRequests   WaiterRequest[]
+
+  @@index([tableId])
+  @@index([status])
+  @@index([lastActivityAt])
 }
+
+model GuestParticipant {
+  id             String            @id @default(cuid())
+  sessionId      String
+  token          String            @unique
+  name           String
+  status         ParticipantStatus @default(ACTIVE)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  session        GuestSession      @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  cart           Cart?
+  orders         Order[]
+  likes          ItemLike[]
+  waiterRequests WaiterRequest[]
+
+  @@index([sessionId])
+  @@index([status])
+}
+
 
 model MenuCategory {
   id        String    @id @default(cuid())
@@ -268,13 +306,13 @@ model MenuItemAllergen {
 }
 
 model Cart {
-  id         String   @id @default(cuid())
-  sessionId  String   @unique
-  status     String   @default("open")
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  session    GuestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  items      CartItem[]
+  id            String           @id @default(cuid())
+  participantId String           @unique
+  status        String           @default("open")
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  participant   GuestParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  items         CartItem[]
 }
 
 model CartItem {
@@ -289,49 +327,65 @@ model CartItem {
 }
 
 model Order {
-  id         String      @id @default(cuid())
-  sessionId  String
-  tableId    String
-  venueId    String
-  status     OrderStatus @default(submitted)
-  notes      String?
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-  session    GuestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  table      Table       @relation(fields: [tableId], references: [id], onDelete: Restrict)
-  venue      Venue       @relation(fields: [venueId], references: [id], onDelete: Restrict)
-  items      OrderItem[]
+  id            String           @id @default(cuid())
+  sessionId     String
+  participantId String
+  tableId       String
+  venueId       String
+  status        OrderStatus      @default(submitted)
+  notes         String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  session       GuestSession     @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  participant   GuestParticipant @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  table         Table            @relation(fields: [tableId], references: [id], onDelete: Restrict)
+  venue         Venue            @relation(fields: [venueId], references: [id], onDelete: Restrict)
+  items         OrderItem[]
+
+  @@index([sessionId])
+  @@index([participantId])
+  @@index([tableId])
+  @@index([venueId])
+  @@index([status])
 }
 
 model OrderItem {
-  id         String   @id @default(cuid())
-  orderId    String
-  menuItemId String
-  quantity   Int
-  unitPrice  Decimal
+  id            String   @id @default(cuid())
+  orderId       String
+  menuItemId    String
+  quantity      Int
+  unitPrice     Decimal
   titleSnapshot String
-  notes      String?
-  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  notes         String?
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem      MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
 }
 
 model WaiterRequest {
-  id         String           @id @default(cuid())
-  sessionId  String
-  tableId    String
-  type       WaiterRequestType
-  status     String           @default("open")
-  createdAt  DateTime         @default(now())
-  session    GuestSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  table      Table            @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  id            String            @id @default(cuid())
+  sessionId     String
+  participantId String?
+  tableId       String
+  type          WaiterRequestType
+  status        String            @default("open")
+  createdAt     DateTime          @default(now())
+  session       GuestSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  participant   GuestParticipant? @relation(fields: [participantId], references: [id], onDelete: SetNull)
+  table         Table             @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([tableId])
+  @@index([status])
 }
 
 model ItemLike {
-  id         String   @id @default(cuid())
-  sessionId  String
-  menuItemId String
-  createdAt  DateTime @default(now())
-  session    GuestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
-  @@unique([sessionId, menuItemId])
+  id            String           @id @default(cuid())
+  sessionId     String
+  participantId String
+  menuItemId    String
+  createdAt     DateTime         @default(now())
+  session       GuestSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  participant   GuestParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  menuItem      MenuItem         @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  @@unique([participantId, menuItemId])
 }

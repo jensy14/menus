@@ -6,6 +6,14 @@ type VenueSeed = Venue & {
 
 type SeedMenuItem = MenuItem & {
   categoryId: string;
+  descriptionLong?: string;
+  ingredients?: string[];
+  allergens?: string[];
+  calories?: number;
+  offerPrice?: number | null;
+  offerLabel?: string | null;
+  featured?: boolean;
+  sortOrder?: number;
 };
 
 const marYFuegoMedia = {

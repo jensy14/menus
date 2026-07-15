@@ -242,7 +242,7 @@ export function AdminTeamPanel({ venueId, team }: AdminTeamPanelProps) {
           </div>
           <button className="admin-fab" type="button" onClick={openCreateDialog}>
             <span>+</span>
-            Nuevo usuario
+            <span className="desktop-only-text">Nuevo usuario</span>
           </button>
         </div>
 

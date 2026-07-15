@@ -1,7 +1,14 @@
 import crypto from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-export type AdminRole = "super_admin" | "owner";
+export type AdminRole =
+  | "super_admin"
+  | "owner"
+  | "manager"
+  | "kitchen"
+  | "waiter"
+  | "cashier"
+  | "analyst";
 
 export const adminAuthCookieName = "menus_admin_session";
 const adminAuthSecret = process.env.MENUS_ADMIN_AUTH_SECRET ?? "menus-admin-dev-secret";
@@ -82,7 +89,7 @@ export function verifyAdminSession(token: string | null | undefined): AdminSessi
   if (
     typeof session.email !== "string" ||
     typeof session.name !== "string" ||
-    (session.role !== "super_admin" && session.role !== "owner") ||
+    !["super_admin", "owner", "manager", "kitchen", "waiter", "cashier", "analyst"].includes(session.role as any) ||
     typeof session.issuedAt !== "number" ||
     typeof session.expiresAt !== "number"
   ) {
@@ -96,7 +103,7 @@ export function verifyAdminSession(token: string | null | undefined): AdminSessi
   return {
     email: session.email,
     name: session.name,
-    role: session.role,
+    role: session.role as AdminRole,
     venueId: typeof session.venueId === "string" ? session.venueId : null,
     issuedAt: session.issuedAt,
     expiresAt: session.expiresAt
@@ -122,9 +129,9 @@ export async function requireAdminSession(request: FastifyRequest, reply: Fastif
 }
 
 export function resolveVenueScope(session: AdminSession, requestedVenueId?: string) {
-  if (session.role === "owner") {
-    return session.venueId ?? requestedVenueId ?? null;
+  if (session.role === "super_admin") {
+    return requestedVenueId ?? null;
   }
 
-  return requestedVenueId ?? null;
+  return session.venueId ?? null;
 }

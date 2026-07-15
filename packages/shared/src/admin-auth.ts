@@ -21,6 +21,8 @@ export type AdminLoginAccount = {
   venueId: string | null;
 };
 
+export type AdminSessionAccount = Pick<AdminLoginAccount, "email" | "name" | "role" | "venueId">;
+
 export type AdminSession = {
   email: string;
   name: string;
@@ -81,7 +83,29 @@ export function findDemoAdminAccount(email: string, password: string) {
   );
 }
 
-export function createAdminSession(account: AdminLoginAccount): string {
+export function hashAdminPassword(password: string, salt = crypto.randomBytes(16).toString("hex")) {
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+export function verifyAdminPassword(password: string, passwordHash: string) {
+  const [salt, expectedHash] = passwordHash.split(":");
+  if (!salt || !expectedHash) {
+    return false;
+  }
+
+  const actualHash = crypto.scryptSync(password, salt, 64).toString("hex");
+  const expectedBuffer = Buffer.from(expectedHash, "hex");
+  const actualBuffer = Buffer.from(actualHash, "hex");
+
+  if (expectedBuffer.length !== actualBuffer.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(expectedBuffer, actualBuffer);
+}
+
+export function createAdminSession(account: AdminSessionAccount): string {
   const issuedAt = Date.now();
   const expiresAt = issuedAt + sessionTtlSeconds * 1000;
   const payload: AdminSession = {
@@ -129,7 +153,7 @@ export function verifyAdminSession(token: string | null | undefined): AdminSessi
   if (
     typeof session.email !== "string" ||
     typeof session.name !== "string" ||
-    (session.role !== "super_admin" && session.role !== "owner") ||
+    !["super_admin", "owner", "manager", "kitchen", "waiter", "cashier", "analyst"].includes(session.role as any) ||
     typeof session.issuedAt !== "number" ||
     typeof session.expiresAt !== "number"
   ) {
@@ -143,7 +167,7 @@ export function verifyAdminSession(token: string | null | undefined): AdminSessi
   return {
     email: session.email,
     name: session.name,
-    role: session.role,
+    role: session.role as AdminRole,
     venueId: typeof session.venueId === "string" ? session.venueId : null,
     issuedAt: session.issuedAt,
     expiresAt: session.expiresAt

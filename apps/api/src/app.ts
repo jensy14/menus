@@ -5,11 +5,17 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import fastifyMultipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
+import fs from "node:fs";
 import { registerAdminRoutes } from "./routes/admin.js";
 import { registerPublicRoutes } from "./routes/public.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadsDir = path.resolve(__dirname, "../uploads");
+
+// Ensure the uploads directory exists so fastify-static doesn't crash on startup
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _require = createRequire(import.meta.url);

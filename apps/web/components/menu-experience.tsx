@@ -59,7 +59,15 @@ type NoticeState = {
 };
 
 
-type MenuItemType = VenueMenuResponse["items"][number];
+type MenuItemType = VenueMenuResponse["items"][number] & {
+  displayName: string;
+  displayDescription: string;
+  displayPrice: number;
+  displayLikes: number;
+  displayEtaMinutes: number;
+  displayMedia: VenueMenuResponse["items"][number]["media"];
+  displayBadge: string;
+};
 
 type MenuCardProps = {
   item: MenuItemType;
@@ -704,6 +712,7 @@ export function MenuExperience({
     let startScrollLeft = 0;
 
     function onMouseDown(e: MouseEvent) {
+      if (!el) return;
       isDragging = true;
       startX = e.pageX - el.offsetLeft;
       startScrollLeft = el.scrollLeft;
@@ -711,7 +720,7 @@ export function MenuExperience({
     }
 
     function onMouseMove(e: MouseEvent) {
-      if (!isDragging) return;
+      if (!isDragging || !el) return;
       e.preventDefault();
       const x = e.pageX - el.offsetLeft;
       const delta = x - startX;
@@ -719,7 +728,7 @@ export function MenuExperience({
     }
 
     function stopDrag() {
-      if (!isDragging) return;
+      if (!isDragging || !el) return;
       isDragging = false;
       el.classList.remove("is-dragging");
     }
